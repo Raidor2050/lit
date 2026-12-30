@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en" data-chrome="dark">
+<head>
+<meta charset="utf-8">
+<title>Lit</title>
+<meta name="claude:search" content="Lit is a dark, highly animated ebook reader. You keep books on lamp-lit shelves, browse free public-domain libraries, flip through key-idea flashcards, take a reading quiz, drop coloured ribbon bookmarks and turn pages with a realistic paper curl, including two-page spreads in landscape. It is an app like Apple Books or Moon+ Reader, as a web app.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0F0E13">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/catalog.css">
+<link rel="stylesheet" href="css/insights.css">
+<link rel="stylesheet" href="css/quiz.css">
+<link rel="stylesheet" href="css/motion.css">
+</head>
+<body>
+<div class="boot" id="boot" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="212 150 600 680" class="boot-candle" aria-hidden="true"><defs>
+  <radialGradient id="lc-bg" cx="50%" cy="36%" r="70%"><stop offset="0" stop-color="#2C1F26"/><stop offset=".55" stop-color="#17141C"/><stop offset="1" stop-color="#0F0E13"/></radialGradient>
+  <radialGradient id="lc-halo" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#FFB35C" stop-opacity=".55"/><stop offset=".45" stop-color="#FF9A4A" stop-opacity=".18"/><stop offset="1" stop-color="#FF9A4A" stop-opacity="0"/></radialGradient>
+  <linearGradient id="lc-wax" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#D8C3A2"/><stop offset=".38" stop-color="#FFF4E0"/><stop offset=".7" stop-color="#EFDDBE"/><stop offset="1" stop-color="#C9B08A"/></linearGradient>
+  <linearGradient id="lc-waxshade" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#FFD9A0" stop-opacity=".55"/><stop offset=".35" stop-color="#FFD9A0" stop-opacity="0"/><stop offset="1" stop-color="#5A3A2A" stop-opacity=".28"/></linearGradient>
+  <linearGradient id="lc-flame" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#FFE7A6"/><stop offset=".45" stop-color="#FFB35C"/><stop offset="1" stop-color="#FF7A35"/></linearGradient>
+  <linearGradient id="lc-dish" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#3A3542"/><stop offset="1" stop-color="#1E1B24"/></linearGradient>
+</defs><circle class="boot-halo" cx="512" cy="330" r="260" fill="url(#lc-halo)"/>
+<ellipse cx="512" cy="792" rx="176" ry="34" fill="url(#lc-dish)"/>
+<ellipse cx="512" cy="782" rx="150" ry="22" fill="#2B2834"/>
+<path d="M412 486 Q412 470 428 470 H596 Q612 470 612 486 V772 Q612 786 596 786 H428 Q412 786 412 772 Z" fill="url(#lc-wax)"/>
+<path d="M412 486 Q412 470 428 470 H596 Q612 470 612 486 V772 Q612 786 596 786 H428 Q412 786 412 772 Z" fill="url(#lc-waxshade)"/>
+<path d="M412 492 Q412 470 434 470 H590 Q612 470 612 492 V506 Q596 500 586 512 Q578 530 580 556 Q581 578 570 580 Q558 580 558 556 V520 Q552 508 536 512 Q470 520 440 508 Q430 504 430 520 V600 Q430 616 421 616 Q412 616 412 600 Z" fill="#FFF7E8" opacity=".9"/>
+<ellipse cx="512" cy="474" rx="96" ry="12" fill="#FFE8C2"/>
+<path d="M512 476 Q509 456 514 432" fill="none" stroke="#2A2024" stroke-width="9" stroke-linecap="round"/>
+<g class="lit-flame">
+<path d="M512 196 C556 268 594 330 574 384 C560 420 536 438 512 438 C488 438 464 420 450 384 C430 330 468 268 512 196 Z" fill="url(#lc-flame)"/>
+<path d="M512 292 C536 338 548 370 538 398 C530 418 521 426 512 426 C503 426 494 418 486 398 C476 370 488 338 512 292 Z" fill="#FFF6DC"/>
+<ellipse cx="512" cy="430" rx="18" ry="8" fill="#9DB2FF" opacity=".55"/>
+</g></svg><b class="boot-word">Lit</b></div>
+
+<div id="app">
+  <main class="screens">
+    <section id="library" class="screen on" aria-label="Library">
+      <div class="lamp" aria-hidden="true"></div>
+      <header class="top">
+        <h1 class="word" aria-label="Lit"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 176 140" class="lit-word" aria-hidden="true"><defs><linearGradient id="litwf" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#FFE7A6"/><stop offset=".5" stop-color="#FFB35C"/><stop offset="1" stop-color="#FF7A35"/></linearGradient><radialGradient id="litwh" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#FFB35C" stop-opacity=".5"/><stop offset="1" stop-color="#FFB35C" stop-opacity="0"/></radialGradient></defs><circle class="lit-glow" cx="102.0" cy="34" r="36" fill="url(#litwh)"/><path d="M102.0 66 V58" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><g fill="currentColor"><path transform="translate(0.00 128) scale(0.064 -0.064)" d="M725 1282 677 1269Q653 1260 640.0 1245.5Q627 1231 627 1208V193Q627 153 648.0 136.5Q669 120 709 120H831Q886 120 925.5 135.0Q965 150 999.0 190.0Q1033 230 1068 306L1133 446Q1147 476 1168.5 486.0Q1190 496 1218 488Q1246 480 1258.0 460.5Q1270 441 1261 408L1166 53Q1152 7 1132.0 -14.5Q1112 -36 1073 -36Q1050 -36 1027.0 -27.0Q1004 -18 975.5 -9.0Q947 0 906 0H168Q131 0 113.5 15.5Q96 31 96 56Q96 101 142 118L190 131Q216 140 228.5 154.5Q241 169 241 192V1208Q241 1231 228.5 1245.5Q216 1260 190 1269L142 1282Q96 1299 96 1344Q96 1370 113.5 1385.0Q131 1400 168 1400H699Q737 1400 754.5 1385.0Q772 1370 772 1344Q772 1299 725 1282Z"/><path transform="translate(80.01 128) scale(0.064 -0.064)" d="M517 921V183Q517 149 525.0 134.0Q533 119 549 111L577 101Q596 93 605.5 80.0Q615 67 615 49Q615 26 598.5 13.0Q582 0 553 0H132Q103 0 86.5 13.0Q70 26 70 49Q70 67 80.0 79.5Q90 92 107 101L138 111Q154 119 162.0 134.0Q170 149 170 183V713Q170 742 161.5 753.5Q153 765 136 770L99 774Q81 780 71.5 790.0Q62 800 62 818Q62 837 75.0 849.5Q88 862 116 872L355 954Q392 966 414.0 971.5Q436 977 461 977Q486 977 501.5 961.5Q517 946 517 921Z"/><path transform="translate(119.50 128) scale(0.064 -0.064)" d="M111 842 71 855Q48 864 38.0 876.0Q28 888 28 905Q28 929 44.0 942.0Q60 955 87 955H145Q166 955 182.5 964.0Q199 973 220 998L358 1157Q384 1186 407.5 1200.0Q431 1214 454 1214Q478 1214 492.0 1198.0Q506 1182 506 1152V324Q506 252 532.5 214.5Q559 177 607 177Q644 177 664.5 193.5Q685 210 697.5 231.5Q710 253 722.5 270.0Q735 287 756 288Q773 288 783.0 276.0Q793 264 793 236Q793 165 750.5 106.0Q708 47 633.0 11.5Q558 -24 462 -24Q316 -24 235.5 47.0Q155 118 155 263V780Q155 808 144.5 820.5Q134 833 111 842ZM378 836V955H726Q753 955 768.5 943.5Q784 932 784 911Q784 879 753.0 857.5Q722 836 651 836Z"/></g><g class="lit-flame" style="transform-origin:102.0px 60px"><path d="M102.0 6 C113.0 22 121.0 36 116.0 47 C113.0 55 108.0 58 102.0 58 C96.0 58 91.0 55 88.0 47 C83.0 36 91.0 22 102.0 6 Z" fill="url(#litwf)"/><path d="M102.0 28 C108.0 38 110.0 44 108.0 49 C106.0 53 104.0 55 102.0 55 C100.0 55 98.0 53 96.0 49 C94.0 44 96.0 38 102.0 28 Z" fill="#FFF6DC"/></g></svg></h1>
+        <div class="top-actions">
+          <button class="ib" id="addBtn" data-icon="plus" aria-label="Add your own books"></button>
+          <button class="ib" data-open-settings data-icon="gear" aria-label="Settings"></button>
+        </div>
+      </header>
+      <p class="greet" id="greet">Good evening</p>
+      <section class="hero" id="hero" aria-label="Continue reading"></section>
+      <div id="shelves"></div>
+      <p class="foot">The three sample books are original stories written for Lit. Books you add stay on this device.</p>
+    </section>
+
+    <section id="discover" class="screen" aria-label="Discover">
+      <header class="top"><h1 class="h1">Discover</h1><div class="top-actions"><button class="ib" data-open-settings data-icon="gear" aria-label="Settings"></button></div></header>
+      <button class="quiz-banner" id="quizBanner">
+        <span class="qb-art" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="qb-txt"><b>What should I read next?</b><small id="qbSub">Answer six quick questions and get picks made for you.</small></span>
+        <span class="qb-go" data-icon="next" aria-hidden="true"></span>
+      </button>
+      <div id="cat-mount"></div>
+    </section>
+
+    <section id="insights" class="screen" aria-label="Insights">
+      <header class="top"><h1 class="h1">Insights</h1><div class="top-actions"><button class="ib" data-open-settings data-icon="gear" aria-label="Settings"></button></div></header>
+      <div id="ins-mount"></div>
+    </section>
+
+    <section id="marks" class="screen" aria-label="Bookmarks">
+      <header class="top"><h1 class="h1">Bookmarks</h1><div class="top-actions"><button class="ib" data-open-settings data-icon="gear" aria-label="Settings"></button></div></header>
+      <div id="marks-list"></div>
+    </section>
+  </main>
+
+  <nav class="nav" id="nav" aria-label="Main">
+    <i class="nav-pill" aria-hidden="true"></i>
+    <button class="on" data-tab="library" aria-label="Library"><span data-icon="shelf"></span><small>Library</small></button>
+    <button data-tab="discover" aria-label="Discover"><span data-icon="compass"></span><small>Discover</small></button>
+    <button data-tab="insights" aria-label="Insights"><span data-icon="spark"></span><small>Insights</small></button>
+    <button data-tab="marks" aria-label="Bookmarks"><span data-icon="ribbon"></span><small>Bookmarks</small></button>
+  </nav>
+</div>
+
+<section id="reader" class="view" hidden>
+  <div class="stage" id="stage">
+    <div class="book" id="book">
+      <div class="cast"><div class="cast-band"></div></div>
+      <div class="flap-outer"><div class="flap-wrap"><div class="flap-shade"></div></div></div>
+      <div class="ribbon" id="ribbon" aria-hidden="true"><i></i></div>
+    </div>
+    <div class="scroller" id="scroller" hidden></div>
+  </div>
+
+  <header class="r-top">
+    <button class="ib" id="r-back" data-icon="back" aria-label="Back to library"></button>
+    <div class="r-title" id="r-title"></div>
+    <button class="ib" id="r-mark" data-icon="ribbon" aria-label="Bookmark this page"></button>
+    <button class="ib" id="r-tts" data-icon="speak" aria-label="Read aloud"></button>
+    <button class="ib" id="r-toc" data-icon="list" aria-label="Contents, bookmarks and highlights"></button>
+    <button class="ib" id="r-set" data-icon="type" aria-label="Reading settings"></button>
+  </header>
+
+  <footer class="r-bottom">
+    <div class="r-info"><span id="r-chap"></span><span id="r-left"></span></div>
+    <div class="r-scrub" id="r-scrub">
+      <div class="track" id="r-track"><div class="ticks" id="r-ticks"></div><div class="mticks" id="r-mticks"></div><div class="fill" id="r-fill"></div><div class="thumb" id="r-thumb"></div><div class="bubble" id="r-bubble"></div></div>
+      <div class="pring" id="r-ring"><span id="r-pct">0%</span></div>
+    </div>
+  </footer>
+
+  <button class="backpill" id="backpill" hidden></button>
+
+  <aside class="drawer" id="contents" data-tab="toc" aria-label="Contents">
+    <div class="tabs"><i class="ind"></i><button class="tab on" data-tab="toc">Contents</button><button class="tab" data-tab="bm">Bookmarks</button><button class="tab" data-tab="hl">Highlights</button></div>
+    <div class="toc" id="toc"></div>
+    <div class="bms" id="bms"></div>
+    <div class="hls" id="hls"></div>
+  </aside>
+
+  <div class="sheet" id="sheet" aria-label="Reading settings">
+    <div class="grab"><i></i></div>
+    <div id="sheet-body"></div>
+  </div>
+
+  <div class="hl-pop" id="hlpop">
+    <button data-color="sun" class="c-sun" aria-label="Yellow highlight"></button>
+    <button data-color="mint" class="c-mint" aria-label="Green highlight"></button>
+    <button data-color="sky" class="c-sky" aria-label="Blue highlight"></button>
+    <button data-color="rose" class="c-rose" aria-label="Pink highlight"></button>
+    <span class="sep"></span>
+    <button data-act="speak" class="ib sm" data-icon="speak" aria-label="Read selection aloud"></button>
+    <button data-act="copy" class="ib sm" data-icon="copy" aria-label="Copy"></button>
+    <button data-act="del" class="ib sm only-edit" data-icon="trash" aria-label="Delete highlight"></button>
+  </div>
+
+  <div class="scrim" id="scrim"></div>
+
+  <div class="tts" id="tts">
+    <div class="eq"><i></i><i></i><i></i><i></i></div>
+    <button class="ib pp" aria-label="Pause or play"></button>
+    <button class="rate" aria-label="Reading speed">1×</button>
+    <button class="ib x" data-icon="close" aria-label="Stop reading aloud"></button>
+  </div>
+</section>
+
+<!-- bookmark editor (used from the reader and the Bookmarks tab) -->
+<div class="msheet" id="bmsheet" role="dialog" aria-modal="true" aria-labelledby="bm-h" hidden>
+  <div class="grab"><i></i></div>
+  <div class="bm-prev"><span class="bm-rib" id="bm-prev"><i></i></span><div><h2 id="bm-h">Bookmark</h2><small id="bm-where"></small></div></div>
+  <label class="fld"><span>Name</span><input id="bm-name" maxlength="60" placeholder="Name this bookmark"></label>
+  <div class="fld"><span>Colour</span><div class="bm-colors" id="bm-colors"></div></div>
+  <div class="fld"><span>Mark</span><div class="bm-icons" id="bm-icons"></div></div>
+  <label class="fld"><span>Note</span><textarea id="bm-note" rows="3" maxlength="400" placeholder="Why this page matters"></textarea></label>
+  <div class="bm-actions"><button class="btn danger" id="bm-del" data-icon="trash">Remove</button><button class="btn primary" id="bm-save">Save</button></div>
+</div>
+
+<!-- app settings -->
+<div class="msheet" id="appsheet" role="dialog" aria-modal="true" aria-labelledby="as-h" hidden>
+  <div class="grab"><i></i></div>
+  <h2 id="as-h">Settings</h2>
+  <div id="appsheet-body"></div>
+</div>
+
+<div class="mscrim" id="mscrim"></div>
+<div class="dropzone" id="dropzone"><div><b>Drop to add to your shelf</b><small>EPUB, PDF, MOBI, AZW3, FB2, CBZ and TXT</small></div></div>
+<div class="toast" id="toast" role="status"><span class="t-msg"></span><button class="t-act" hidden></button></div>
+<input type="file" id="file" multiple hidden>
+
+<script src="js/store.js"></script>
+<script src="js/util.js"></script>
+<script src="js/zip.js"></script>
+<script src="js/book.js"></script>
+<script src="js/formats.js"></script>
+<script src="js/turn.js"></script>
+<script src="js/updates.js"></script>
+<script src="js/bookmarks.js"></script>
+<script src="js/reader.js"></script>
+<script src="js/library.js"></script>
+<script src="js/catalog.js"></script>
+<script src="js/insights-data.js"></script>
+<script src="js/insights.js"></script>
+<script src="js/quiz.js"></script>
+<script src="js/app.js"></script>
+<script src="js/delight.js"></script>
+</body>
+</html>
