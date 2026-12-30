@@ -28,12 +28,14 @@ const Turn = (() => {
     'polygon(' + pts.map(p => p[0].toFixed(2) + 'px ' + p[1].toFixed(2) + 'px').join(',') + ')';
 
   // Put a band element along the line through M, extending w toward +n.
+  // The band is a fixed BAND px tall and only scaled, so a turn never re-lays it out.
+  const BAND = 100;
   function band(el, M, n, w, L) {
     const th = Math.atan2(-n[0], n[1]);
-    el.style.width = L + 'px';
-    el.style.height = Math.max(0, w) + 'px';
-    el.style.transform = `translate(${M[0]}px,${M[1]}px) rotate(${th}rad) translate(${-L / 2}px,0)`;
+    if (el._len !== L) { el._len = L; el.style.width = L + 'px'; el.style.height = BAND + 'px'; }
+    el.style.transform = `translate(${M[0]}px,${M[1]}px) rotate(${th}rad) translate(${-L / 2}px,0) scaleY(${Math.max(0, w) / BAND})`;
   }
+  const hideBand = el => { el.style.transform = 'scaleY(0)'; };
 
   // ---------- spring ----------
   // Semi-implicit Euler spring for arrays of numbers. Slightly underdamped for a
@@ -88,6 +90,20 @@ const Turn = (() => {
       this.cy = cornerY;
       this.d.book.classList.add('turning', 'turn-' + this.mode);
       for (const el of [T, U]) el.classList.add('show');
+      this.shadeT = T.querySelector('.shade'); this.shadeU = U.querySelector('.shade');
+      // paint the styles that stay the same for the whole turn once, not per frame
+      if (this.mode === 'slide') {
+        T.style.boxShadow = '12px 0 32px rgba(0,0,0,.26)';
+        this.shadeU.style.background = '#000';
+      } else if (this.mode === 'flip') {
+        T.style.transformOrigin = '0 50%';
+        this.shadeU.style.background = '#000';
+        this.back = null;
+      } else {
+        // the soft edge shadow is the costliest effect; phones keep the cast and fold shading only
+        this.lift = !matchMedia('(pointer:coarse)').matches;
+        if (!this.lift) this.d.flapOuter.style.filter = '';
+      }
       U.style.zIndex = 1; T.style.zIndex = 3;
       if (this.mode === 'curl') {
         this.d.flapOuter.style.display = 'block';
@@ -97,21 +113,16 @@ const Turn = (() => {
 
     // ----- rendering per mode -----
     renderQ(q) { // slide and flip are driven by scalar progress
-      const { T, U, W } = this; this.q = q;
-      const shadeU = U.querySelector('.shade'), shadeT = T.querySelector('.shade');
+      const { T, U, W, shadeT, shadeU } = this; this.q = q;
       if (this.mode === 'slide') {
         T.style.transform = `translate3d(${-q * W}px,0,0)`;
-        T.style.boxShadow = q > 0.001 && q < 0.999 ? `${12 * (1 - q) + 4}px 0 32px rgba(0,0,0,${0.28 * (1 - q * 0.6)})` : 'none';
         U.style.transform = `translate3d(${(1 - q) * W * 0.28}px,0,0) scale(${0.94 + 0.06 * q})`;
-        shadeU.style.opacity = (1 - q) * 0.35; shadeU.style.background = '#000';
+        shadeU.style.opacity = (1 - q) * 0.35;
       } else { // flip: hinge on the left edge
-        const ang = -180 * q;
-        T.style.transformOrigin = '0 50%';
-        T.style.transform = `perspective(${W * 2.6}px) rotateY(${ang}deg)`;
+        T.style.transform = `perspective(${W * 2.6}px) rotateY(${-180 * q}deg)`;
         const back = q > 0.5;
-        shadeT.style.background = back ? 'var(--page)' : `linear-gradient(90deg, rgba(0,0,0,0) 40%, rgba(0,0,0,${0.35 * Math.sin(Math.PI * q)}))`;
-        shadeT.style.opacity = back ? 0.86 : 1;
-        shadeU.style.background = '#000';
+        if (back !== this.back) { this.back = back; shadeT.style.background = back ? 'var(--page)' : 'linear-gradient(90deg, rgba(0,0,0,0) 40%, rgba(0,0,0,.35))'; }
+        shadeT.style.opacity = back ? 0.86 : Math.sin(Math.PI * Math.max(0, q));
         shadeU.style.opacity = (1 - q) * 0.3;
       }
     }
@@ -131,7 +142,7 @@ const Turn = (() => {
       const dx = C[0] - P[0], dy = C[1] - P[1], len = Math.hypot(dx, dy);
       if (len < 0.75) {
         T.style.clipPath = ''; d.flapWrap.style.clipPath = 'polygon(0 0,0 0,0 0)';
-        d.castBand.style.height = '0px';
+        hideBand(d.castBand);
         return;
       }
       const n = [dx / len, dy / len];
@@ -147,14 +158,14 @@ const Turn = (() => {
       const a = 1 - 2 * n[0] * n[0], b = -2 * n[0] * n[1], dd = 1 - 2 * n[1] * n[1];
       d.flapWrap.style.transform = `matrix(${a},${b},${b},${dd},${k * n[0]},${k * n[1]})`;
       d.flapWrap.style.clipPath = polyCSS(fold);
-      let depth = 0; for (const X of fold) depth = Math.max(depth, -side(X));
+      let depth = 0; for (const X of fold) depth = Math.max(depth, side(X));
       const L = (W + H) * 3;
       band(d.flapShade, M, n, depth + 2, L);
       // shadow the turning page casts on the page below
       const q = this.q;
       band(d.castBand, M, n, Math.min(len * 0.45, 22 + 60 * Math.sin(Math.PI * Math.min(q, 0.5))), L);
       d.castBand.style.opacity = Math.min(1, len / 40);
-      d.flapOuter.style.filter = `drop-shadow(${-6 * n[0]}px ${-6 * n[1]}px 10px rgba(0,0,0,${0.18 + 0.12 * Math.sin(Math.PI * q)}))`;
+      if (this.lift) d.flapOuter.style.filter = `drop-shadow(${-6 * n[0]}px ${-6 * n[1]}px 10px rgba(0,0,0,${0.18 + 0.12 * Math.sin(Math.PI * q)}))`;
       // In a spread the back of the turning leaf is the next left page: mirror it across the spine
       F.style.transformOrigin = '0 0';
       F.style.transform = sx ? `matrix(-1,0,0,1,${2 * sx},0)` : '';
@@ -162,6 +173,15 @@ const Turn = (() => {
 
     // map a drag (offset from where the finger went down) to the current mode
     drag(dx, dy, start) {
+      this.next = [dx, dy, start];
+      if (!this.raf) this.raf = requestAnimationFrame(() => this.flush());
+    }
+    flush() { // draw a waiting drag position now
+      cancelAnimationFrame(this.raf); this.raf = 0;
+      const n = this.next; this.next = null;
+      if (n) this.drawDrag(...n);
+    }
+    drawDrag(dx, dy, start) {
       if (this.mode === 'curl') {
         const pw = this.W - (this.sx || 0);
         const lift = -(this.cy > this.H / 2 ? 1 : -1) * this.H * 0.06 * Math.sin(Math.PI * Math.min(1, Math.max(0, (this.W - (start.P[0] + 2 * dx)) / (2 * pw))));
@@ -177,6 +197,7 @@ const Turn = (() => {
 
     // animate to q target (0 or 1). vx = finger velocity in px/s along x.
     settle(target, vx, done) {
+      this.flush(); // the release must start from where the finger really was
       this.stop();
       const finish = () => { this.anim = null; done(); };
       if (this.mode === 'curl') {
@@ -215,7 +236,10 @@ const Turn = (() => {
       }
     }
 
-    stop() { if (this.anim) { this.anim.stop(); this.anim = null; } }
+    stop() {
+      cancelAnimationFrame(this.raf); this.raf = 0; this.next = null;
+      if (this.anim) { this.anim.stop(); this.anim = null; }
+    }
 
     // clear all turn styling
     end() {
@@ -227,7 +251,7 @@ const Turn = (() => {
         const s = el.querySelector('.shade'); if (s) { s.style.opacity = 0; s.style.background = ''; }
       }
       d.flapOuter.style.display = 'none';
-      d.castBand.style.height = '0px';
+      hideBand(d.castBand);
       d.book.classList.remove('turning', 'turn-curl', 'turn-slide', 'turn-flip');
       this.P = null;
     }

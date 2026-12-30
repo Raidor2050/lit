@@ -219,12 +219,12 @@ body.reading .toast{bottom:calc(24px + var(--sab))}
 @keyframes bob{50%{transform:translateY(-8px)}}
 
 /* fly: cover opening into the page, and books flying onto the shelf */
-.fly{position:fixed;z-index:50;pointer-events:none;transform-style:preserve-3d}
-.fly-page{position:absolute;inset:0;background:var(--fp,#1C1A21);border-radius:inherit;box-shadow:0 30px 80px -20px rgba(0,0,0,.7);padding:12% 10%;display:flex;flex-direction:column;gap:5%}
+.fly{position:fixed;inset:0;z-index:50;pointer-events:none}
+.fly-page{position:absolute;transform-origin:0 0;will-change:transform;background:var(--fp,#1C1A21);border-radius:6px;box-shadow:0 30px 80px -20px rgba(0,0,0,.7);padding:12% 10%;display:flex;flex-direction:column;gap:5%}
 .fly-page i{height:2.2%;max-height:12px;border-radius:4px;background:color-mix(in srgb,var(--fi,#E3DCCF) 12%,transparent)}
 .fly-page i:first-child{width:55%;height:3.5%;margin-bottom:6%}
 .fly-page i:nth-child(3){width:85%}
-.fly-cover{position:absolute;inset:0;transform-origin:0 50%;backface-visibility:hidden}
+.fly-cover{position:absolute;transform-origin:0 50%;backface-visibility:hidden;will-change:transform;border-radius:4px 8px 8px 4px}
 .fly-cover .cover{width:100%;height:100%;aspect-ratio:auto;border-radius:inherit}
 .flyer{position:fixed;z-index:85;pointer-events:none;will-change:transform}
 .flyer .cover{width:100%;height:100%;aspect-ratio:auto}
@@ -279,7 +279,7 @@ mark.hl.fresh{animation:ink .6s var(--out) backwards}
 
 /* curl machinery */
 .cast{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:2}
-.cast-band{position:absolute;left:0;top:0;transform-origin:0 0;height:0;background:linear-gradient(rgba(0,0,0,.32),rgba(0,0,0,.12) 35%,transparent)}
+.cast-band{position:absolute;left:0;top:0;transform-origin:0 0;height:100px;transform:scaleY(0);background:linear-gradient(rgba(0,0,0,.32),rgba(0,0,0,.12) 35%,transparent)}
 .stage.dark .cast-band{background:linear-gradient(rgba(0,0,0,.7),rgba(0,0,0,.25) 35%,transparent)}
 .flap-outer{position:absolute;inset:0;z-index:4;pointer-events:none;display:none}
 .flap-wrap{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:0 0}
@@ -291,6 +291,9 @@ mark.hl.fresh{animation:ink .6s var(--out) backwards}
 .stage.dark .flap-shade{background:linear-gradient(rgba(0,0,0,.45),rgba(255,255,255,.08) 14%,rgba(255,255,255,0) 42%,rgba(0,0,0,.25))}
 .book.turning .page.show{will-change:transform,clip-path}
 .book.turning{user-select:none;-webkit-user-select:none}
+.book.turning .flap-wrap,.book.turning .cast-band,.book.turning .flap-shade{will-change:transform}
+/* the library behind an open book does not keep animating */
+body.reading #app *,body.reading #app *::before,body.reading #app *::after{animation-play-state:paused!important}
 
 /* scroll mode */
 .scroller{position:absolute;inset:0;overflow-y:auto;background:var(--page);padding:calc(70px + var(--sat)) max(var(--mx,30px),calc(50% - 340px)) calc(120px + var(--sab));touch-action:pan-y;overscroll-behavior:contain}

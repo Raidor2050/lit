@@ -159,7 +159,7 @@ const Reader = (() => {
     leaveScroll();
     const n = await pages(loc.ci);
     loc.p = clamp(Math.round(frac * n), 0, n - 1);
-    if (animate && !Settings.reduce()) el.book.animate([{ opacity: .35, filter: 'blur(2px)' }, { opacity: 1, filter: 'blur(0)' }], { duration: 380, easing: 'ease-out' });
+    if (animate && !Settings.reduce()) el.book.animate([{ opacity: .35 }, { opacity: 1 }], { duration: 380, easing: 'ease-out' });
     await render();
   }
   function currentFrac() {
@@ -202,6 +202,8 @@ const Reader = (() => {
       if (token === layoutToken) await setLayer(L.flap, flapLoc(1));
       if (TTS.on && !opts.fromTTS) TTS.restartFromPage();
       paintRibbon(false);
+      document.dispatchEvent(new CustomEvent('lit:turned', { detail: dir }));
+      if (dir > 0 && !L.nxt.loc && entry) document.dispatchEvent(new CustomEvent('lit:finished', { detail: { id: entry.id, title: book.title } }));
     }
     busy = false;
     if (queued) { const q = Math.sign(queued); queued -= q; turn(q); }
@@ -277,6 +279,7 @@ const Reader = (() => {
       const flick = dir > 0 ? vx < -380 : vx > 380;
       const back = dir > 0 ? vx > 300 : vx < -300;
       G.ready.then(() => {
+        engine.flush();
         const q = engine.q ?? 0, moved = dir > 0 ? q : 1 - q;
         const commit = !back && (flick || moved > 0.33);
         engine.settle(dir > 0 ? (commit ? 1 : 0) : (commit ? 0 : 1), vx, () => finishTurn(dir, commit));

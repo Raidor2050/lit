@@ -30,6 +30,7 @@ const App = (() => {
     tab = next;
     $$('#nav button').forEach(b => { const on = b.dataset.tab === next; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
     movePill();
+    pulseTab(next);
     from.classList.remove('on'); to.classList.add('on');
     if (!Settings.reduce()) {
       from.animate([{ visibility: 'visible', opacity: 1, transform: 'none' }, { visibility: 'visible', opacity: 0, transform: `translateX(${-dir * 16}px)` }], { duration: 160, easing: EASE.exit });

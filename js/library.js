@@ -36,12 +36,10 @@ const Library = (() => {
     try { samples = await sampleBuffers(); } catch (e) { console.error(e); }
     const res = await Promise.allSettled(samples.map(async ({ buf, path }) => { const { meta } = await loadMeta(buf, 'sample', path + '.epub'); buffers.set(meta.id, buf); return meta; }));
     books = res.filter(r => r.status === 'fulfilled').map(r => r.value);
-    const mine = [];
-    for (const s of Store.get('lib', [])) {
-      if (books.some(b => b.id === s.id)) continue;
+    const mine = await Promise.all(Store.get('lib', []).filter(s => !books.some(b => b.id === s.id)).map(async s => {
       const cover = await Store.getFile(s.id + ':cover');
-      mine.push({ ...s, coverURL: cover ? URL.createObjectURL(cover) : null });
-    }
+      return { ...s, coverURL: cover ? URL.createObjectURL(cover) : null };
+    }));
     books = [...mine.sort((a, b) => (b.added || 0) - (a.added || 0)), ...books];
     render(true);
     bind();
@@ -58,7 +56,7 @@ const Library = (() => {
   }
   const cardHTML = (b, i) => `<article class="card" data-id="${b.id}" style="--i:${i}" tabindex="0" aria-label="${esc(b.title)}">
       <div class="tilt">${coverHTML(b)}<svg class="ring" viewBox="0 0 36 36" style="--p:${progress(b.id)}"><circle r="15" cx="18" cy="18"/><circle class="v" r="15" cx="18" cy="18"/></svg></div>
-      <h3>${esc(b.title)}</h3><p>${esc(b.author)}</p></article>`;
+      <h3>${esc(b.title)}</h3><p>${esc(b.author)}</p><span class="pct">${progress(b.id) ? Math.round(progress(b.id) * 100) + '%' : 'New'}</span></article>`;
   const addTile = () => `<button class="card add" data-add aria-label="Add your own books"><span>${icon('plus')}</span><b>Add your books</b><small>EPUB · PDF · MOBI · AZW3 · FB2 · CBZ · TXT</small></button>`;
 
   function render(first) {
@@ -239,30 +237,37 @@ const Library = (() => {
     opening = false;
   }
 
-  function flyEl(src, r) {
+  // Each part is laid out once and only transformed: the page at its full size,
+  // the cover at its shelf size, so neither is re-laid out while it flies.
+  function flyEl(src, r, page) {
     const t = Settings.theme();
     const o = document.createElement('div');
     o.className = 'fly';
     o.style.setProperty('--fp', t.page); o.style.setProperty('--fi', t.ink);
     o.innerHTML = `<div class="fly-page"><i></i><i></i><i></i><i></i></div><div class="fly-cover">${src.outerHTML}</div>`;
-    Object.assign(o.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+    const box = (n, b) => Object.assign(n.style, { left: b.left + 'px', top: b.top + 'px', width: b.width + 'px', height: b.height + 'px' });
+    const sheet = o.querySelector('.fly-page'), cover = o.querySelector('.fly-cover');
+    box(sheet, page); box(cover, r);
     document.body.appendChild(o);
-    return o;
+    const sx = page.width / r.width, sy = page.height / r.height;
+    // the cover's transform: flat on the shelf (k = 0) or over the page (k = 1), turned by deg
+    const coverAt = (k, deg) => `translate(${(page.left - r.left) * k}px,${(page.top + page.height / 2 - r.top - r.height / 2) * k}px) perspective(1600px) rotateY(${deg}deg) scale(${1 + (sx - 1) * k},${1 + (sy - 1) * k})`;
+    const small = `translate(${r.left - page.left}px,${r.top - page.top}px) scale(${1 / sx},${1 / sy})`;
+    // the page's transform at the same k, so the two stay together
+    const sheetAt = k => `translate(${(r.left - page.left) * (1 - k)}px,${(r.top - page.top) * (1 - k)}px) scale(${1 / sx + (1 - 1 / sx) * k},${1 / sy + (1 - 1 / sy) * k})`;
+    return { o, sheet, cover, coverAt, sheetAt, small };
   }
   // The cover lifts off the shelf, grows into the page and swings open on its spine.
   function flyOpen(src, target) {
     const r = src.getBoundingClientRect();
-    const o = flyEl(src, r);
+    const f = flyEl(src, r, target), o = f.o;
     src.style.visibility = 'hidden';
-    const T = DUR.hero;
-    const move = o.animate([
-      { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', borderRadius: '6px' },
-      { left: target.left + 'px', top: target.top + 'px', width: target.width + 'px', height: target.height + 'px', borderRadius: '0px' },
-    ], { duration: T, easing: EASE.emph, fill: 'forwards' });
-    const cv = o.querySelector('.fly-cover').animate([
-      { transform: 'perspective(1600px) rotateY(0deg)' }, { transform: 'perspective(1600px) rotateY(0deg)', offset: .25 }, { transform: 'perspective(1600px) rotateY(-108deg)' },
-    ], { duration: T, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' });
-    const half = new Promise(res => setTimeout(res, T * .8));
+    const T = 700, opts = { duration: T, fill: 'both' };
+    // [time, how far to the page, cover angle, easing to the next pose]
+    const poses = [[0, 0, 0, 'ease-out'], [.17, -.025, 3, 'cubic-bezier(.6,0,.7,.6)'], [.5, .55, -12, 'cubic-bezier(.2,.5,.5,1)'], [.76, 1.012, -80, 'ease-out'], [1, 1, -108]];
+    const move = f.sheet.animate(poses.map(([offset, k, , easing = 'linear']) => ({ offset, easing, transform: f.sheetAt(k) })), opts);
+    const cv = f.cover.animate(poses.map(([offset, k, deg, easing = 'linear']) => ({ offset, easing, transform: f.coverAt(k, deg) })), opts);
+    const half = new Promise(res => setTimeout(res, T * .78));
     let cancelled = false;
     const done = (async () => {
       try { await Promise.all([move.finished, cv.finished]); } catch {}
@@ -280,18 +285,17 @@ const Library = (() => {
     const src = el.lib.classList.contains('on') ? ($(`.hero-cover[data-id="${ent.id}"] .cover`, el.hero) || $(`.card[data-id="${ent.id}"] .cover`, el.shelves)) : null;
     if (!src) { $('#reader').hidden = true; return; }
     const from = Reader.pageRect(), r = src.getBoundingClientRect();
-    const o = flyEl(src, from);
-    $('.fly-cover', o).style.transform = 'perspective(1600px) rotateY(-108deg)';
+    const f = flyEl(src, r, from);
     src.style.visibility = 'hidden';
     $('#reader').hidden = true;
-    const T = 520;
-    const a = o.animate([
-      { left: from.left + 'px', top: from.top + 'px', width: from.width + 'px', height: from.height + 'px' },
-      { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' },
-    ], { duration: T, easing: EASE.emph, fill: 'forwards' });
-    $('.fly-cover', o).animate([{ transform: 'perspective(1600px) rotateY(-108deg)' }, { transform: 'perspective(1600px) rotateY(0deg)', offset: .7 }, { transform: 'perspective(1600px) rotateY(0deg)' }], { duration: T, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
-    await a.finished.catch(() => {});
-    src.style.visibility = ''; o.remove();
+    const opts = { duration: 520, easing: EASE.emph, fill: 'both' };
+    const a = f.sheet.animate([{ transform: 'none' }, { transform: f.small }], opts);
+    const c = f.cover.animate([
+      { transform: f.coverAt(1, -108) }, { transform: f.coverAt(.45, -40), offset: .45 }, { transform: f.coverAt(.12, 0), offset: .75 }, { transform: f.coverAt(0, 0) },
+    ], opts);
+    await Promise.all([a.finished, c.finished]).catch(() => {});
+    src.style.visibility = ''; f.o.remove();
+    src.animate([{ scale: '1 1' }, { scale: '1.09 .9', offset: .22 }, { scale: '.95 1.06', offset: .52 }, { scale: '1.02 .985', offset: .76 }, { scale: '1 1' }], { duration: 520, easing: 'ease-out' });
   }
 
   return {
