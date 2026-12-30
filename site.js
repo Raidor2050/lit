@@ -5,22 +5,18 @@ document.documentElement.classList.add('js');
 const RELEASES = 'https://api.github.com/repos/Raidor2050/lectio-releases/releases/latest';
 const FILES = { win: /setup\.exe$/i, apk: /\.apk$/i };
 
-// Point each button at the file in the newest release; say so when there is none yet.
+// The buttons already download the newest files; this only adds the version and
+// sizes. GitHub limits anonymous lookups, so it is fine for this to fail.
 (async () => {
-  let rel = null;
-  try { const r = await fetch(RELEASES, { headers: { Accept: 'application/vnd.github+json' } }); if (r.ok) rel = await r.json(); else if (r.status !== 404) return fallback(); }
-  catch { return fallback(); }
+  const r = await fetch(RELEASES).catch(() => null);
+  if (!r?.ok) return;
+  const rel = await r.json();
   for (const a of document.querySelectorAll('[data-dl]')) {
-    const file = rel?.assets?.find(x => FILES[a.dataset.dl].test(x.name));
-    if (file) { a.href = file.browser_download_url; a.querySelector('small').textContent += ` · ${(file.size / 1048576).toFixed(1)} MB`; }
-    else { a.removeAttribute('href'); a.setAttribute('aria-disabled', 'true'); a.querySelector('small').textContent = 'Coming soon'; }
+    const file = rel.assets?.find(x => FILES[a.dataset.dl].test(x.name));
+    if (file) a.querySelector('small').textContent += ` · ${(file.size / 1048576).toFixed(1)} MB`;
   }
-  if (rel) for (const v of document.querySelectorAll('[data-ver]')) v.textContent = `Latest version ${rel.tag_name.replace(/^v/, '')}`;
+  for (const v of document.querySelectorAll('[data-ver]')) v.textContent = `Latest version ${rel.tag_name.replace(/^v/, '')}`;
 })();
-// GitHub limits anonymous lookups; the releases page always works.
-function fallback() {
-  for (const a of document.querySelectorAll('[data-dl]')) a.href = 'https://github.com/Raidor2050/lectio-releases/releases/latest';
-}
 
 const seen = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); seen.unobserve(e.target); } }), { threshold: .12 });
 document.querySelectorAll('.reveal').forEach(el => seen.observe(el));

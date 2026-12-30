@@ -22,7 +22,7 @@ h2{font-size:clamp(28px,3.6vw,42px)}
 
 section{max-width:1120px;margin:0 auto;padding:clamp(48px,8vw,104px) 20px}
 .hero{position:relative;display:grid;grid-template-columns:1.1fr .9fr;gap:30px;align-items:center;min-height:min(84vh,760px)}
-.glow{position:absolute;inset:-20% -30% 20% 10%;z-index:-1;background:radial-gradient(closest-side,rgba(255,179,92,.2),transparent);animation:breathe 7s ease-in-out infinite}
+.glow{position:absolute;inset:-20% 0 20% 30%;z-index:-1;background:radial-gradient(closest-side,rgba(255,179,92,.2),transparent);animation:breathe 7s ease-in-out infinite;pointer-events:none}
 .lead{margin:22px 0 30px;color:var(--soft);font-size:19px;max-width:34em}
 .hero-txt>*{animation:rise .8s var(--spring) backwards}
 .hero-txt>:nth-child(2){animation-delay:.08s}.hero-txt>:nth-child(3){animation-delay:.16s}.hero-txt>:nth-child(4){animation-delay:.24s}
@@ -34,8 +34,7 @@ section{max-width:1120px;margin:0 auto;padding:clamp(48px,8vw,104px) 20px}
 .dl.primary{background:var(--amber);color:#1B1206;box-shadow:0 10px 34px -10px rgba(255,179,92,.75)}
 .dl.primary small{color:#4a3415}
 .dl:hover{translate:0 -4px}
-.dl:active{scale:1.04 .93}
-.dl[aria-disabled=true]{opacity:.55;box-shadow:none;cursor:default;translate:none;scale:none}
+.dl:active{scale:1.04 .93}
 .ver{margin-top:14px;color:var(--faint);font-size:14px;min-height:1.6em}
 
 /* the book in the hero: cover ajar, two leaves turning over and over */
