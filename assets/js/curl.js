@@ -242,10 +242,10 @@
       const lift = this.mode === 'curl' ? -H * .14 : 0;
       const target = dir > 0 ? { x: -W, y: H } : { x: W - .01, y: H };
       this.busy = true;
-      this.animateTo(target, 720, lift, () => {
+      this.animateTo(target, 440, lift, () => {
         this.idx += dir; this.turn = null; this.busy = false;
         this.fill(); this.render(); this.onchange(this.idx);
-      }, easeInOut);
+      }); // eases out only, so the page is moving as soon as it is tapped
     }
 
     next() { this.go(1); }

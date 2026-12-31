@@ -715,6 +715,13 @@ const Insights = (() => {
     mount,
     open: (id, i) => open(id, i, root && $(`.ins-tile[data-open="${id}"]`, root)),
     close: () => { const was = !!D; close(); return was; },
+    // Back inside Insights: clear a search, then a subject other than All
+    back() {
+      const input = root && $('.ins-search input', root);
+      if (input && input.value) { input.value = ''; query = ''; render(false); return true; }
+      if (root && cat !== 'All') { setCat('All'); return true; }
+      return false;
+    },
     isOpen: () => !!D,
     books: () => BOOKS.slice(),
     onFindBook: () => {},

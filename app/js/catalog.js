@@ -465,6 +465,7 @@ const Catalog = (() => {
     const body = $('.cat-body', root);
     const token = ++state.token;
     if (!more) {
+      if (!state.list) state.at = root.closest('.screen')?.scrollTop || 0; // where Back returns to
       state.list = { params, title, page: 1, more: false };
       io && io.disconnect();
       body.innerHTML = `<div class="cat-list"><div class="cat-lh"><button class="btn cat-back">${ic('prev')}Collections</button><h3></h3><small class="cat-count"></small></div><div class="cat-grid">${skeletons(12)}</div><div class="cat-foot"></div></div>`;
@@ -532,13 +533,23 @@ const Catalog = (() => {
       const all = t.closest('[data-all]'); if (all) { const r = findRow(all.dataset.all); return r && showList(r.q, r.title); }
       const arr = t.closest('.cat-arrow');
       if (arr) { const tr = $('.cat-track', arr.closest('.cat-row')); return tr.scrollBy({ left: +arr.dataset.dir * tr.clientWidth * 0.85, behavior: calm() ? 'auto' : 'smooth' }); }
-      if (t.closest('.cat-back')) { input.value = ''; clear.classList.remove('on'); state.q = ''; state.token++; return showRows(true); }
+      if (t.closest('.cat-back')) return toCollections();
       if (t.closest('.cat-more') && state.list) { state.list.page++; return showList(state.list.params, state.list.title, true); }
       if (t.closest('[data-retry-list]') && state.list) return showList(state.list.params, state.list.title, state.list.page > 1);  // retries the same page
       if (t.closest('[data-retry]')) { const sec = t.closest('.cat-row'); $('.cat-track', sec).innerHTML = skeletons(8); return fillRow(sec); }
       if (t.closest('[data-retry-all]')) return api.refresh();
       const a = t.closest('a[data-ext]'); if (a) openExternal(e, a.href);
     });
+  }
+  // from a search or a full list back to the collections, where the reader left them
+  function toCollections() {
+    clearTimeout(searchT);
+    $('.cat-search input', root).value = ''; $('.cat-clear', root).classList.remove('on');
+    state.q = ''; state.token++;
+    showRows(true);
+    const screen = root.closest('.screen');
+    if (screen && state.at != null) screen.scrollTop = state.at;
+    state.at = null;
   }
   function search(q) {
     q = clean(q);
@@ -825,6 +836,12 @@ const Catalog = (() => {
     },
     // Closes the detail sheet if it is open (for the Android back button). True if it was open.
     close() { const open = !!(S.el && !S.el.hidden); if (open) closeSheet(); return open; },
+    // Back inside Discover: leave a search or a full list
+    back() {
+      if (!root || (!state.list && !$('.cat-search input', root)?.value)) return false;
+      toCollections();
+      return true;
+    },
   };
   return api;
 })();

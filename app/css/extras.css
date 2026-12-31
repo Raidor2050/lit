@@ -212,3 +212,16 @@ html.calm *,html.calm *::before,html.calm *::after{transition-duration:.01ms!imp
 .copy-notes{display:flex;margin:0 0 12px auto;min-height:38px;font-size:13px}
 .tts:not(.on) .eq i{animation:none} /* a hidden equaliser kept the reader drawing 120 frames a second */
 @media (max-height:520px){.zoombar{top:calc(50% - 22px)}.ztrack{height:22vh}}
+
+/* PDF to EPUB: the reader's button and the dialog */
+.r-epub{flex:none;font:700 11px/1 var(--ui);letter-spacing:.08em;padding:9px 11px;border-radius:999px;border:1.5px solid var(--stroke);color:inherit}
+.r-epub[hidden]{display:none}
+.conv{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:20px;background:rgba(8,7,11,.62);animation:conv-in .2s var(--out) both}
+.conv-card{width:min(420px,100%);max-height:100%;overflow:auto;padding:22px;border-radius:22px;background:var(--s2);border:1px solid var(--stroke);box-shadow:var(--e3);color:var(--tx);text-align:center}
+.conv-card h2{font-size:20px;margin:0 0 6px}
+.conv-name{font-weight:600;margin:0 0 14px;overflow-wrap:anywhere}
+.conv-step,.conv-note{font-size:14px;color:var(--soft);margin:10px 0 0}
+.conv-bar{height:6px;border-radius:6px;background:var(--s3);overflow:hidden}
+.conv-bar i{display:block;height:100%;background:var(--amber);transform:scaleX(0);transform-origin:0 50%;transition:transform .25s linear}
+.conv-row{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:18px}
+@keyframes conv-in{from{opacity:0}}

@@ -71,6 +71,7 @@ const App = (() => {
     const id = +info.gutenbergId;
     if (id > 0) {
       if (Library.hasSource('gutenberg:' + id)) return Library.openSource('gutenberg:' + id);
+      if (tab !== 'discover') cameFrom = tab;
       go('discover');
       const ok = await Catalog.openBookById(id);
       if (!ok) toast(!Net.native() ? 'Free downloads work in the Lit app for Android and Windows.' : navigator.onLine === false ? 'You’re offline. Connect to get this free book.' : 'The free library couldn’t be reached just now. Try again in a moment.', 3600);
@@ -106,22 +107,44 @@ const App = (() => {
     requestAnimationFrame(() => $$('.seg', body).forEach(moveInd));
   }
 
-  // ---------- back button (Android) and Escape ----------
+  // ---------- back: Android's button, the mouse's, Alt+Left ----------
+  let cameFrom = null; // the tab Lit left on its own, to return to
+  // Close or step back one thing, topmost first. False when there is nothing left.
   function handleBack() {
+    if (Convert.busy()) { Convert.close(); return true; }
+    const done = $('.finish button'); if (done) { done.click(); return true; }
+    const menu = $('.menu'); if (menu) { menu.remove(); return true; }
     if (MSheet.isOpen()) { MSheet.close(); return true; }
     if (Quiz.isOpen()) { if (!Quiz.back()) Quiz.close(); return true; }
     if (Catalog.close()) return true;
     if (Insights.isOpen()) { Insights.close(); return true; }
     if (Reader.isOpen()) { Reader.back(); return true; }
-    if (tab !== 'library') { go('library'); return true; }
+    if (tab === 'discover' && Catalog.back()) return true;
+    if (tab === 'insights' && Insights.back()) return true;
+    if (tab !== 'library') { go((tab === 'discover' && cameFrom) || 'library'); cameFrom = null; return true; }
     return false;
   }
+  // Android's back button asks here (MainActivity.kt). On the Library with nothing
+  // open, a second press within a moment lets Lit step into the background.
+  let leaveAt = 0;
+  function androidBack() {
+    try { if (handleBack()) { leaveAt = 0; return true; } } catch (e) { console.error(e); return true; }
+    if (Date.now() - leaveAt < 2500) { leaveAt = 0; return false; }
+    leaveAt = Date.now(); toast('Press back again to leave Lit', 2400);
+    return true;
+  }
   function bindBack() {
+    window.litBack = androidBack;
+    if (window.__TAURI__) {
+      // The apps keep no web history: Android's web view skips entries added without a tap.
+      addEventListener('mouseup', e => { if (e.button === 3) { e.preventDefault(); handleBack(); } }, true);
+      addEventListener('keydown', e => { if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); e.stopImmediatePropagation(); handleBack(); } }, true);
+      return;
+    }
     history.replaceState({ lectio: 'root' }, '');
     history.pushState({ lectio: 'top' }, '');
     addEventListener('popstate', () => {
       if (handleBack()) history.pushState({ lectio: 'top' }, '');
-      else if (window.__TAURI__) history.back(); // nothing left to close: leave the app
     });
   }
 
@@ -141,7 +164,7 @@ const App = (() => {
     const h = new Date().getHours();
     $('#greet').textContent = h < 5 ? 'Reading late tonight' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
 
-    $$('#nav button').forEach(b => b.onclick = () => go(b.dataset.tab, { top: true }));
+    $$('#nav button').forEach(b => b.onclick = () => { cameFrom = null; go(b.dataset.tab, { top: true }); });
     $$('[data-open-settings]').forEach(b => b.onclick = openSettings);
     MSheet.drag($('#appsheet'));
     $('#quizBanner').onclick = openQuiz;
@@ -160,7 +183,6 @@ const App = (() => {
     Reader.init();
     Bookmarks.onOpen = (bookId, m) => {
       if (Reader.isOpen() && Reader.bookId() === bookId) return Reader.goToMark(m);
-      go('library');
       Library.openBook(bookId, null, m);
     };
     bindBack();

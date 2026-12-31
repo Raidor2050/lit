@@ -712,5 +712,5 @@ const Formats = (() => {
   }
 
   const isSupportedName = name => EXT.some(e => String(name || '').toLowerCase().endsWith(e));
-  return { detect, open, accept, extensions: EXT, isSupportedName, titleFromName };
+  return { detect, open, accept, extensions: EXT, isSupportedName, titleFromName, pdfjs: loadPdfjs };
 })();

@@ -71,7 +71,7 @@ const Delight = (() => {
   }
   function tick() {
     if (!Reader.isOpen() || document.hidden) return;
-    if (Date.now() - lastInput > IDLE && !speechSynthesis?.speaking) return;
+    if (Date.now() - lastInput > IDLE && !Speech.speaking()) return;
     const l = log(), k = dayKey(), d = l[k] || (l[k] = { s: 0, met: false });
     d.s += TICK;
     if (!d.met && d.s >= goal() * 60) { d.met = true; toast(`Daily goal reached. ${streak(l)}-day streak.`, 3600); haptic('confirm'); }

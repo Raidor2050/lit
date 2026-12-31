@@ -201,10 +201,18 @@
   }
   const flatIndex = () => { let i = 0; views.forEach((v, k) => { if (v[0].getBoundingClientRect().top < innerHeight * .5) i = k; }); return i; };
 
+  let tween = null; // a turn asked for by a tap
   function loop(now) {
     const dt = Math.min(50, now - lastT || 16); lastT = now;
-    cur += (target - cur) * (1 - Math.pow(1 - .14, dt / 16.7));
-    if (Math.abs(target - cur) < .002) cur = target;
+    if (tween && Math.abs(target - tween.to) > .01) tween = null; // the reader scrolled: follow the finger
+    if (tween) {
+      const k = clamp((now - tween.t0) / 380, 0, 1);
+      cur = tween.from + (tween.to - tween.from) * (1 - Math.pow(1 - k, 3));
+      if (k === 1) { cur = target = tween.to; tween = null; }
+    } else {
+      cur += (target - cur) * (1 - Math.pow(1 - .2, dt / 16.7));
+      if (Math.abs(target - cur) < .002) cur = target;
+    }
     render();
     raf = cur === target ? 0 : requestAnimationFrame(loop);
   }
@@ -217,7 +225,11 @@
     i = clamp(i, 0, views.length - 1);
     if (mode === 'flat') { views[i][0].scrollIntoView({ behavior: instant ? 'auto' : 'smooth', block: 'start' }); return; }
     if (instant) { scrollTo({ top: i * step, behavior: 'instant' }); target = cur = i; render(true); return; }
-    scrollTo({ top: i * step, behavior: 'smooth' });
+    // A tapped turn starts on this frame and takes a set, short time. The browser's
+    // own smooth scroll, followed by the easing below, took several times as long.
+    tween = { from: cur, to: i, t0: performance.now() };
+    scrollTo({ top: i * step, behavior: 'instant' }); target = i;
+    if (!raf) raf = requestAnimationFrame(loop);
   }
   const here = () => mode === 'flat' ? flatIndex() : Math.round(target);
   const turn = d => goTo(here() + d);
@@ -225,7 +237,16 @@
   /* ---------- controls ---------- */
   addEventListener('scroll', onScroll, { passive: true });
   let rt = 0;
-  addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (document.activeElement?.tagName !== 'INPUT') build(); }, 140); });
+  let wide = innerWidth, tall = innerHeight;
+  addEventListener('resize', () => {
+    clearTimeout(rt);
+    rt = setTimeout(() => {
+      if (document.activeElement?.tagName === 'INPUT') return;
+      const small = innerWidth === wide && Math.abs(innerHeight - tall) < 160;
+      wide = innerWidth; tall = innerHeight;
+      if (small) measure(); else build();
+    }, 140);
+  });
   still.addEventListener?.('change', build);
   document.addEventListener('click', e => {
     if (e.target.closest('[data-next]')) return turn(1);
@@ -430,9 +451,9 @@
       const x = (e.clientX || bb.left + bb.width / 2) - r.left, y = (e.clientY || bb.top + bb.height / 2) - r.top;
       const flood = document.createElement('div'); flood.className = 'flood'; flood.style.background = pg; book.append(flood);
       const R = Math.hypot(Math.max(x, r.width - x), Math.max(y, r.height - y)) * (r.width / book.offsetWidth || 1);
-      flood.animate([{ clipPath: `circle(0px at ${x}px ${y}px)`, opacity: .95 }, { clipPath: `circle(${R * 1.3}px at ${x}px ${y}px)`, opacity: .95 }], { duration: 620, easing: 'cubic-bezier(.3,0,.2,1)', fill: 'forwards' }).onfinish = () => {
+      flood.animate([{ clipPath: `circle(0px at ${x}px ${y}px)`, opacity: .95 }, { clipPath: `circle(${R * 1.3}px at ${x}px ${y}px)`, opacity: .95 }], { duration: 260, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' }).onfinish = () => {
         apply();
-        flood.animate([{ opacity: .95 }, { opacity: 0 }], { duration: 420, fill: 'forwards' }).onfinish = () => flood.remove();
+        flood.animate([{ opacity: .95 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }).onfinish = () => flood.remove();
       };
     });
     sw8.append(b);
@@ -489,7 +510,7 @@
   getBook.addEventListener('click', () => {
     if (getBook.classList.contains('busy') || getBook.classList.contains('done')) return resetGet();
     getBook.classList.add('busy'); $('span', getBook).textContent = 'Downloading…';
-    dlT = setTimeout(() => { getBook.classList.replace('busy', 'done'); $('span', getBook).textContent = '✓ On your shelf'; }, 1700);
+    dlT = setTimeout(() => { getBook.classList.replace('busy', 'done'); $('span', getBook).textContent = '✓ On your shelf'; }, 800);
   });
   onInk(getBook, () => {}, resetGet);
 

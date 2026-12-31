@@ -1095,7 +1095,8 @@ const Reader = (() => {
   // ---------------- read aloud ----------------
   const TTS = {
     on: false, paused: false, sents: [], idx: 0, ci: -1, gen: 0,
-    supported: () => 'speechSynthesis' in window && typeof SpeechSynthesisUtterance === 'function',
+    supported: () => Speech.supported(),
+    noVoice() { this.stop(); toast('There is no voice to read with. Add one in your device’s text-to-speech settings.', 6000); },
     async build(ci) {
       const c = await getChapter(ci); const text = c.root.textContent;
       let segs;
@@ -1115,14 +1116,19 @@ const Reader = (() => {
       return Math.floor((rc.left - L.cur.flow.getBoundingClientRect().left + 2) / step);
     },
     async start() {
-      if (!this.supported()) { toast('Read aloud is not available in this browser'); return; }
+      if (!this.supported()) { toast('Read aloud is not available on this device'); return; }
+      if (book.fixedLayout) {
+        if (entry.format !== 'pdf') return toast('Read aloud works with text books. Comic pages are pictures to Lit.', 4200);
+        const id = entry.id;
+        return toast('To hear this PDF, turn it into an EPUB first.', 5200, { label: 'Make EPUB', fn: () => Convert.start(id) });
+      }
       this.on = true; this.paused = false; el.tts.classList.add('on'); el.reader.classList.add('speaking');
       this.syncBtn();
       await this.restartFromPage();
     },
     async restartFromPage() {
       const gen = ++this.gen;
-      speechSynthesis.cancel();
+      Speech.cancel();
       await this.build(loc.ci);
       if (gen !== this.gen) return;
       let i = 0;
@@ -1154,11 +1160,11 @@ const Reader = (() => {
         }
       }
       this.mark(s);
-      const u = new SpeechSynthesisUtterance(s.text);
-      u.rate = Settings.v.tts || 1; u.lang = book.lang || 'en';
-      u.onend = () => { if (gen === this.gen && this.on && !this.paused) { this.idx++; this.speak(gen); } };
-      u.onerror = () => {};
-      speechSynthesis.speak(u);
+      Speech.speak(s.text, {
+        rate: Settings.v.tts || 1, lang: book.lang || 'en',
+        onend: () => { if (gen === this.gen && this.on && !this.paused) { this.idx++; this.speak(gen); } },
+        onerror: () => { if (gen === this.gen) this.noVoice(); },
+      });
     },
     mark(s) {
       try {
@@ -1169,22 +1175,28 @@ const Reader = (() => {
     toggle() {
       if (!this.on) return this.start();
       this.paused = !this.paused; this.gen++;
-      if (this.paused) speechSynthesis.cancel(); else this.speak(this.gen);
+      if (this.paused) Speech.cancel(); else this.speak(this.gen);
       this.syncBtn();
     },
     stop() {
       this.on = false; this.paused = false; this.gen++;
-      try { speechSynthesis.cancel(); CSS.highlights && CSS.highlights.delete('lectio-tts'); } catch {}
+      try { Speech.cancel(); CSS.highlights && CSS.highlights.delete('lectio-tts'); } catch {}
       el.tts.classList.remove('on'); el.reader.classList.remove('speaking');
     },
     rate() {
       const rates = [0.8, 1, 1.25, 1.5, 2];
       Settings.v.tts = rates[(rates.indexOf(Settings.v.tts) + 1) % rates.length] || 1; Settings.save();
       $('.rate', el.tts).textContent = Settings.v.tts + '×';
-      if (this.on && !this.paused) { this.gen++; speechSynthesis.cancel(); this.speak(this.gen); }
+      if (this.on && !this.paused) { this.gen++; Speech.cancel(); this.speak(this.gen); }
     },
     syncBtn() { $('.pp', el.tts).innerHTML = icon(this.paused ? 'play' : 'pause'); el.tts.classList.toggle('paused', this.paused); },
-    sayOnce(t) { if (!this.supported() || !t) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.rate = Settings.v.tts || 1; speechSynthesis.speak(u); },
+    sayOnce(t) {
+      if (!t) return;
+      if (!this.supported()) return toast('Read aloud is not available on this device');
+      if (this.on && !this.paused) this.toggle(); // pause the reading; Play picks it up again
+      Speech.cancel();
+      Speech.speak(t, { rate: Settings.v.tts || 1, onerror: () => this.noVoice() });
+    },
   };
 
   // ---------------- open / close ----------------
@@ -1221,6 +1233,7 @@ const Reader = (() => {
     $('#r-back').onclick = () => close();
     el.markBtn.onclick = () => toggleMark();
     el.favBtn.innerHTML = Favs.svg();
+    $('#r-epub').onclick = () => { hideChrome(); TTS.stop(); Convert.start(entry.id); };
     el.favBtn.onclick = () => { Favs.toggle(entry.id, centreOf(el.favBtn)); paintFav(); springAnim(el.favBtn, [{ transform: 'scale(1.6)' }, { transform: 'none' }], 'pop'); };
     Notes.init(() => book && entry ? { book: entry.id, ci: loc.ci, p: loc.p, n: pageCounts.get(loc.ci) || 1, chapter: book.chapterTitle(loc.ci), progress: book.progressOf(loc.ci, pageFrac()), scroll: Settings.v.mode === 'scroll' } : null);
     $('#r-note').onclick = () => { hideChrome(); Notes.add(); };
@@ -1248,6 +1261,7 @@ const Reader = (() => {
     const pos = Store.get('pos.' + ent.id, null);
     loc = { ci: pos ? clamp(pos.ci, 0, book.spine.length - 1) : 0, p: 0, frac: pos ? pos.frac : 0 };
     el.title.textContent = book.title;
+    $('#r-epub').hidden = ent.format !== 'pdf';
     paintFav(); Zoom.reset(false);
     el.reader.hidden = false; document.body.classList.add('reading');
     applyTheme(); el.backpill.hidden = true; backTo = null;

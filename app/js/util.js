@@ -234,3 +234,35 @@ function haptic(kind = 'light') {
     navigator.vibrate?.(HAPTIC[kind] || 10);
   } catch {}
 }
+
+// Speaking aloud. Android's web view has no speech of its own, so the app lends it
+// the phone's text-to-speech (LitSpeech, MainActivity.kt); elsewhere the browser's is used.
+const Speech = (() => {
+  let n = 0, cur = null; // what is being spoken now
+  const web = () => !!(window.speechSynthesis && window.SpeechSynthesisUtterance);
+  addEventListener('lit:speech', e => { // the phone says a line has ended
+    const { id, ok } = e.detail || {};
+    if (!cur || id !== cur.id) return;
+    const line = cur; cur = null;
+    (ok ? line.onend : line.onerror)?.();
+  });
+  function cancel() {
+    cur = null;
+    if (window.LitSpeech) LitSpeech.stop(); else if (web()) speechSynthesis.cancel();
+  }
+  function speak(text, { rate = 1, lang = '', onend, onerror } = {}) {
+    const line = cur = { id: String(++n), onend, onerror };
+    if (window.LitSpeech) return LitSpeech.speak(line.id, text, lang, rate);
+    const u = line.utterance = new SpeechSynthesisUtterance(text); // held, or its end may never be reported
+    u.rate = rate; if (lang) u.lang = lang;
+    u.onend = () => { if (cur === line) { cur = null; onend?.(); } };
+    u.onerror = e => {
+      if (cur !== line || e.error === 'interrupted' || e.error === 'canceled') return;
+      cur = null;
+      if (lang) speak(text, { rate, onend, onerror }); // no voice for the book's language: the usual one
+      else onerror?.();
+    };
+    speechSynthesis.speak(u);
+  }
+  return { supported: () => !!window.LitSpeech || web(), speaking: () => !!cur, speak, cancel };
+})();

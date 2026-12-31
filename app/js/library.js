@@ -81,7 +81,7 @@ const Library = (() => {
           <p class="by">${esc(hero.author)}</p>
           <div class="hbar"><i style="--p:${p}"></i></div>
           <p class="meta">${ps ? Math.round(p * 100) + '% read' : hero.chapters ? hero.chapters + (hero.chapters === 1 ? ' part' : ' chapters') : ''}</p>
-          <div class="hero-actions"><button class="btn primary" data-open="${hero.id}">${ps ? 'Resume' : 'Open book'}</button>${Favs.button(hero.id, hero.title, 'btn heart-btn')}</div>
+          <div class="hero-actions"><button class="btn primary" data-open="${hero.id}">${ps ? 'Resume' : 'Open book'}</button>${hero.format === 'pdf' ? `<button class="btn" data-epub="${hero.id}">Make EPUB</button>` : ''}${Favs.button(hero.id, hero.title, 'btn heart-btn')}</div>
         </div>`;
     } else el.hero.innerHTML = '';
     const reading = books.filter(b => { const p = progress(b.id); return p > 0 && p < .98; });
@@ -118,6 +118,7 @@ const Library = (() => {
       if (e.target.closest('.menu')) return;
       const heart = e.target.closest('[data-fav]'); if (heart) return favourite(heart.dataset.fav, heart);
       if (e.target.closest('[data-add]')) return Importer.open();
+      const ep = e.target.closest('[data-epub]'); if (ep) return Convert.start(ep.dataset.epub);
       const o = e.target.closest('[data-open]'); if (o) return openBook(o.dataset.open);
       const h = e.target.closest('.hero-cover'); if (h) return openBook(h.dataset.id);
       const c = e.target.closest('.card[data-id]'); if (c) return openBook(c.dataset.id, c);
@@ -158,12 +159,16 @@ const Library = (() => {
   function cardMenu(b, card) {
     const m = document.createElement('div');
     m.className = 'menu';
-    m.innerHTML = `<button data-m="fav">${Favs.svg()} ${Favs.has(b.id) ? 'Remove from favourites' : 'Add to favourites'}</button>${b.source === 'file' ? `<button class="danger" data-m="del">${icon('trash')} Remove from shelf</button>` : ''}`;
+    m.innerHTML = `<button data-m="fav">${Favs.svg()} ${Favs.has(b.id) ? 'Remove from favourites' : 'Add to favourites'}</button>${b.format === 'pdf' ? `<button data-m="epub">${icon('book')} Turn into EPUB</button>` : ''}${b.source === 'file' && b.format === 'epub' ? `<button data-m="save">${icon('book')} Save EPUB file</button>` : ''}${b.source === 'file' ? `<button class="danger" data-m="del">${icon('trash')} Remove from shelf</button>` : ''}`;
     card.appendChild(m);
     springAnim(m, [{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'none' }], 'pop');
     const off = ev => { if (!m.contains(ev.target)) { m.remove(); removeEventListener('pointerdown', off, true); } };
     setTimeout(() => addEventListener('pointerdown', off, true), 0);
     m.querySelector('[data-m="fav"]').onclick = ev => { ev.stopPropagation(); removeEventListener('pointerdown', off, true); m.remove(); favourite(b.id, card.querySelector('[data-fav]')); };
+    for (const [sel, fn] of [['epub', Convert.start], ['save', Convert.saveBook]]) {
+      const x = m.querySelector(`[data-m="${sel}"]`);
+      if (x) x.onclick = ev => { ev.stopPropagation(); removeEventListener('pointerdown', off, true); m.remove(); fn(b.id); };
+    }
     const del = m.querySelector('[data-m="del"]');
     if (del) del.onclick = async ev => {
       ev.stopPropagation(); removeEventListener('pointerdown', off, true);
@@ -207,7 +212,7 @@ const Library = (() => {
     render(false);
     landOnShelf(meta, opts.from);
     haptic('confirm');
-    if (!opts.quiet) toast(`Added “${meta.title}”`, 3200, opts.offerOpen ? { label: 'Read', fn: () => { App.go('library'); openBook(meta.id); } } : undefined);
+    if (!opts.quiet) toast(`Added “${meta.title}”`, 3200, opts.offerOpen ? { label: 'Read', fn: () => openBook(meta.id) } : undefined);
     return meta;
   }
   // The new book drops onto the shelf and lands with a squash and a warm glow
@@ -234,6 +239,7 @@ const Library = (() => {
   let opening = false;
   async function openBook(id, fromCard, mark) {
     if (opening) return; opening = true;
+    Catalog.close(); // a book's Discover sheet mustn't stay open underneath
     const b = get(id);
     if (!b) { opening = false; toast('That book isn’t on your shelf any more'); return; }
     try {
@@ -331,7 +337,9 @@ const Library = (() => {
     init, render, openBook, addBuffer, get, coverHTML,
     lookup: id => { const b = get(id); return b ? { title: b.title, author: b.author, coverURL: b.coverURL, color: b.color } : null; },
     hasSource: sid => books.some(b => b.sourceId === sid),
-    openSource: sid => { const b = books.find(x => x.sourceId === sid); if (b) { App.go('library'); openBook(b.id); } },
+    bySource: sid => books.find(b => b.sourceId === sid) || null,
+    fileOf: async id => buffers.get(id) || await Store.getFile(id),
+    openSource: sid => { const b = books.find(x => x.sourceId === sid); if (b) openBook(b.id); },
     importClick: () => Importer.open(),
     count: () => books.length,
     refresh: () => render(false),
