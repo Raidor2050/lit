@@ -2,85 +2,325 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Lit: a fluid ebook reader for Windows and Android</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Download Lit, a dark, animated ebook reader for Windows and Android. Real page curls, four library views, highlights, bookmarks and read aloud.">
-<meta name="theme-color" content="#0F0E13">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="site.css">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lit — an ebook reader that moves like paper</title>
+<meta name="claude:search" content="Landing page for Lit, an animated ebook reader for Android and Windows, laid out as a book. A cover opens on load, chapters scroll past, a bookshelf slides sideways, the page spills new ink colours, Insights flashcards fan out like a hand of cards and a library card-catalogue quiz suggests a book. Downloads are rubber stamps on a library checkout card.">
+<meta name="description" content="Lit is a fluid, beautifully animated ebook reader for Android and Windows. Real page curls, a living library, Insights flashcards, ribbon bookmarks and a quiz that finds your next book.">
+<meta name="theme-color" content="#0e0d12">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="assets/img/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Lit — an ebook reader that moves like paper">
+<meta property="og:description" content="Real page curls, a living library, Insights flashcards and a quiz that finds your next book. For Android and Windows.">
+<meta property="og:image" content="https://raidor2050.github.io/lit/assets/img/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Figtree:wght@400;500;600;700&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;0,9..144,900;1,9..144,400;1,9..144,600&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&display=swap">
+<link rel="stylesheet" href="assets/css/site.css?v=7">
+<script>document.documentElement.classList.add('js')</script>
 </head>
 <body>
-<header class="bar">
-  <a class="brand" href="#top"><img src="icon.svg" alt="" width="32" height="32">Lit</a>
-  <nav><a href="#features">Features</a><a href="#download">Download</a><a href="app/">Try in browser</a></nav>
+<a class="skip" href="#main">Skip to content</a>
+<canvas class="dust" aria-hidden="true"></canvas>
+<div class="lamp" aria-hidden="true"></div>
+
+<!-- INTRO: the site opens like a book -->
+<div class="intro" data-intro aria-hidden="true">
+  <div class="intro-lamp"></div>
+  <div class="ibk">
+    <div class="ibk-back"></div>
+    <div class="ibk-block"></div>
+    <div class="ibk-leaf" style="--i:0"><i class="f"></i><i class="b"></i></div>
+    <div class="ibk-leaf" style="--i:1"><i class="f"></i><i class="b"></i></div>
+    <div class="ibk-leaf" style="--i:2"><i class="f"></i><i class="b"></i></div>
+    <div class="ibk-leaf" style="--i:3"><i class="f"></i><i class="b"></i></div>
+    <div class="ibk-leaf" style="--i:4"><i class="f"></i><i class="b"></i></div>
+    <div class="ibk-leaf" style="--i:5"><i class="f"></i><i class="b"></i></div>
+    <div class="ibk-leaf" style="--i:6"><i class="f"></i><i class="b"></i></div>
+    <div class="ibk-leaf" style="--i:7"><i class="f"></i><i class="b"></i></div>
+    <div class="ibk-cover">
+      <span class="lid-front"><span class="lid-rule"></span><span class="lid-word"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 176 140" class="lit-word " aria-hidden="true"><defs><linearGradient id="litwf-c0" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#FFE7A6"/><stop offset=".5" stop-color="#FFB35C"/><stop offset="1" stop-color="#FF7A35"/></linearGradient><radialGradient id="litwh-c0" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#FFB35C" stop-opacity=".5"/><stop offset="1" stop-color="#FFB35C" stop-opacity="0"/></radialGradient></defs><circle class="lit-glow" cx="102.0" cy="34" r="36" fill="url(#litwh-c0)"/><path d="M102.0 66 V58" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><g fill="currentColor"><path transform="translate(0.00 128) scale(0.064 -0.064)" d="M725 1282 677 1269Q653 1260 640.0 1245.5Q627 1231 627 1208V193Q627 153 648.0 136.5Q669 120 709 120H831Q886 120 925.5 135.0Q965 150 999.0 190.0Q1033 230 1068 306L1133 446Q1147 476 1168.5 486.0Q1190 496 1218 488Q1246 480 1258.0 460.5Q1270 441 1261 408L1166 53Q1152 7 1132.0 -14.5Q1112 -36 1073 -36Q1050 -36 1027.0 -27.0Q1004 -18 975.5 -9.0Q947 0 906 0H168Q131 0 113.5 15.5Q96 31 96 56Q96 101 142 118L190 131Q216 140 228.5 154.5Q241 169 241 192V1208Q241 1231 228.5 1245.5Q216 1260 190 1269L142 1282Q96 1299 96 1344Q96 1370 113.5 1385.0Q131 1400 168 1400H699Q737 1400 754.5 1385.0Q772 1370 772 1344Q772 1299 725 1282Z"/><path transform="translate(80.01 128) scale(0.064 -0.064)" d="M517 921V183Q517 149 525.0 134.0Q533 119 549 111L577 101Q596 93 605.5 80.0Q615 67 615 49Q615 26 598.5 13.0Q582 0 553 0H132Q103 0 86.5 13.0Q70 26 70 49Q70 67 80.0 79.5Q90 92 107 101L138 111Q154 119 162.0 134.0Q170 149 170 183V713Q170 742 161.5 753.5Q153 765 136 770L99 774Q81 780 71.5 790.0Q62 800 62 818Q62 837 75.0 849.5Q88 862 116 872L355 954Q392 966 414.0 971.5Q436 977 461 977Q486 977 501.5 961.5Q517 946 517 921Z"/><path transform="translate(119.50 128) scale(0.064 -0.064)" d="M111 842 71 855Q48 864 38.0 876.0Q28 888 28 905Q28 929 44.0 942.0Q60 955 87 955H145Q166 955 182.5 964.0Q199 973 220 998L358 1157Q384 1186 407.5 1200.0Q431 1214 454 1214Q478 1214 492.0 1198.0Q506 1182 506 1152V324Q506 252 532.5 214.5Q559 177 607 177Q644 177 664.5 193.5Q685 210 697.5 231.5Q710 253 722.5 270.0Q735 287 756 288Q773 288 783.0 276.0Q793 264 793 236Q793 165 750.5 106.0Q708 47 633.0 11.5Q558 -24 462 -24Q316 -24 235.5 47.0Q155 118 155 263V780Q155 808 144.5 820.5Q134 833 111 842ZM378 836V955H726Q753 955 768.5 943.5Q784 932 784 911Q784 879 753.0 857.5Q722 836 651 836Z"/></g><g class="lit-flame" style="transform-origin:102.0px 60px"><path d="M102.0 6 C113.0 22 121.0 36 116.0 47 C113.0 55 108.0 58 102.0 58 C96.0 58 91.0 55 88.0 47 C83.0 36 91.0 22 102.0 6 Z" fill="url(#litwf-c0)"/><path d="M102.0 28 C108.0 38 110.0 44 108.0 49 C106.0 53 104.0 55 102.0 55 C100.0 55 98.0 53 96.0 49 C94.0 44 96.0 38 102.0 28 Z" fill="#FFF6DC"/></g></svg></span><span class="lid-sub">a reader that moves like paper</span><span class="lid-orn"></span></span>
+      <span class="lid-back"></span>
+    </div>
+  </div>
+  <p class="intro-line">Opening your library</p>
+</div>
+<button class="intro-skip" data-intro-skip>Skip intro</button>
+
+<!-- top: wordmark and one action -->
+<header class="top" id="topbar">
+  <a class="mark" href="#top" aria-label="Lit, back to the cover"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 176 140" class="lit-word mark-word" aria-hidden="true"><defs><linearGradient id="litwf-m" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#FFE7A6"/><stop offset=".5" stop-color="#FFB35C"/><stop offset="1" stop-color="#FF7A35"/></linearGradient><radialGradient id="litwh-m" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#FFB35C" stop-opacity=".5"/><stop offset="1" stop-color="#FFB35C" stop-opacity="0"/></radialGradient></defs><circle class="lit-glow" cx="102.0" cy="34" r="36" fill="url(#litwh-m)"/><path d="M102.0 66 V58" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><g fill="currentColor"><path transform="translate(0.00 128) scale(0.064 -0.064)" d="M725 1282 677 1269Q653 1260 640.0 1245.5Q627 1231 627 1208V193Q627 153 648.0 136.5Q669 120 709 120H831Q886 120 925.5 135.0Q965 150 999.0 190.0Q1033 230 1068 306L1133 446Q1147 476 1168.5 486.0Q1190 496 1218 488Q1246 480 1258.0 460.5Q1270 441 1261 408L1166 53Q1152 7 1132.0 -14.5Q1112 -36 1073 -36Q1050 -36 1027.0 -27.0Q1004 -18 975.5 -9.0Q947 0 906 0H168Q131 0 113.5 15.5Q96 31 96 56Q96 101 142 118L190 131Q216 140 228.5 154.5Q241 169 241 192V1208Q241 1231 228.5 1245.5Q216 1260 190 1269L142 1282Q96 1299 96 1344Q96 1370 113.5 1385.0Q131 1400 168 1400H699Q737 1400 754.5 1385.0Q772 1370 772 1344Q772 1299 725 1282Z"/><path transform="translate(80.01 128) scale(0.064 -0.064)" d="M517 921V183Q517 149 525.0 134.0Q533 119 549 111L577 101Q596 93 605.5 80.0Q615 67 615 49Q615 26 598.5 13.0Q582 0 553 0H132Q103 0 86.5 13.0Q70 26 70 49Q70 67 80.0 79.5Q90 92 107 101L138 111Q154 119 162.0 134.0Q170 149 170 183V713Q170 742 161.5 753.5Q153 765 136 770L99 774Q81 780 71.5 790.0Q62 800 62 818Q62 837 75.0 849.5Q88 862 116 872L355 954Q392 966 414.0 971.5Q436 977 461 977Q486 977 501.5 961.5Q517 946 517 921Z"/><path transform="translate(119.50 128) scale(0.064 -0.064)" d="M111 842 71 855Q48 864 38.0 876.0Q28 888 28 905Q28 929 44.0 942.0Q60 955 87 955H145Q166 955 182.5 964.0Q199 973 220 998L358 1157Q384 1186 407.5 1200.0Q431 1214 454 1214Q478 1214 492.0 1198.0Q506 1182 506 1152V324Q506 252 532.5 214.5Q559 177 607 177Q644 177 664.5 193.5Q685 210 697.5 231.5Q710 253 722.5 270.0Q735 287 756 288Q773 288 783.0 276.0Q793 264 793 236Q793 165 750.5 106.0Q708 47 633.0 11.5Q558 -24 462 -24Q316 -24 235.5 47.0Q155 118 155 263V780Q155 808 144.5 820.5Q134 833 111 842ZM378 836V955H726Q753 955 768.5 943.5Q784 932 784 911Q784 879 753.0 857.5Q722 836 651 836Z"/></g><g class="lit-flame" style="transform-origin:102.0px 60px"><path d="M102.0 6 C113.0 22 121.0 36 116.0 47 C113.0 55 108.0 58 102.0 58 C96.0 58 91.0 55 88.0 47 C83.0 36 91.0 22 102.0 6 Z" fill="url(#litwf-m)"/><path d="M102.0 28 C108.0 38 110.0 44 108.0 49 C106.0 53 104.0 55 102.0 55 C100.0 55 98.0 53 96.0 49 C94.0 44 96.0 38 102.0 28 Z" fill="#FFF6DC"/></g></svg></a>
+  <a class="pill" href="#take-it-home" data-dl-nav>Download</a>
 </header>
 
-<main id="top">
-  <section class="hero">
-    <div class="glow" aria-hidden="true"></div>
-    <div class="hero-txt">
-      <h1>Books that feel<br><em>alive</em> in your hands.</h1>
-      <p class="lead">Lit is a dark, quiet ebook reader where pages curl, covers swing open and your shelf is lit by lamplight. For Windows and Android.</p>
-      <div class="dl-row">
-        <a class="dl primary" data-dl="win" href="https://github.com/Raidor2050/lectio-releases/releases/latest/download/Lit-setup.exe"><b>Download for Windows</b><small>Windows 10 and 11</small></a>
-        <a class="dl" data-dl="apk" href="https://github.com/Raidor2050/lectio-releases/releases/latest/download/Lit.apk"><b>Download for Android</b><small>APK, Android 7 or newer</small></a>
+<!-- the bookmark ribbon is the progress bar and the table of contents -->
+<nav class="rnav" aria-label="Chapters">
+  <div class="rnav-track" aria-hidden="true"><i class="rnav-fill"></i></div>
+  <ol class="rnav-list">
+    <li><a href="#top"><b>Cover</b></a></li>
+    <li><a href="#the-turn"><b>I</b><span>The turn</span></a></li>
+    <li><a href="#the-shelf"><b>II</b><span>The shelf</span></a></li>
+    <li><a href="#ink"><b>III</b><span>Ink</span></a></li>
+    <li><a href="#insights"><b>IV</b><span>Insights</span></a></li>
+    <li><a href="#catalogue"><b>V</b><span>The catalogue</span></a></li>
+    <li><a href="#take-it-home"><b>VI</b><span>Take it home</span></a></li>
+  </ol>
+</nav>
+
+<!-- phones: a slim download bar that follows you down the page -->
+<div class="getbar" data-getbar>
+  <span class="getbar-mark" aria-hidden="true"><img src="assets/img/apple-touch-icon.png" alt="" width="36" height="36"></span>
+  <span class="getbar-text"><b>Lit for Android</b><small data-getbar-meta>Free · APK</small></span>
+  <a class="btn btn-amber btn-sm" href="#take-it-home" data-getbar-link>Get it</a>
+</div>
+
+<!-- folio at the foot of the screen, like the page number of a book -->
+<div class="folio" aria-hidden="true"><span data-folio>Cover</span></div>
+
+<main id="main">
+
+<!-- COVER: a closed book that opens into the first spread -->
+<section class="opening" id="top" data-chapter="Cover">
+  <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="tome" data-tome>
+    <div class="leaf verso">
+      <div class="verso-in">
+        <p class="eyebrow">An ebook reader for Android &amp; Windows</p>
+        <h1 class="title-page">Books that move like <em>paper.</em></h1>
+        <p class="lede">Every page bends, every cover opens and every gesture follows your finger. Bring your own EPUBs, or let Lit find your next favourite.</p>
+        <div class="cta">
+          <a class="btn btn-ink" href="#take-it-home" data-dl-primary>
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></svg>
+            <span>Download Lit</span>
+          </a>
+          <a class="btn btn-line" href="#the-turn">Read on</a>
+        </div>
+        <ul class="perks" aria-label="Highlights">
+          <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg>Free</li>
+          <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/></svg>No ads</li>
+          <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c1.4-3.6 4-5.2 7-5.2s5.6 1.6 7 5.2"/><path d="M4 4l16 16"/></svg>No account</li>
+          <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/></svg>Android &amp; Windows</li>
+        </ul>
+        <p class="imprint" data-version>Version 0.2.2 · free for Android and Windows</p>
       </div>
-      <p class="ver" data-ver></p>
     </div>
-    <div class="stage" aria-hidden="true">
-      <div class="book3d">
-        <div class="page p-under"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-        <div class="leaf l1"><i></i><i></i><i></i><i></i><i></i></div>
-        <div class="leaf l2"><i></i><i></i><i></i><i></i><i></i></div>
-        <div class="cover"><span>Lit</span><img src="icon.svg" alt=""></div>
+    <div class="leaf recto">
+      <div class="curlbook" id="heroBook" tabindex="0" role="group" aria-roledescription="interactive book" aria-label="Sample book. Drag the page corner, tap the edges or use the arrow keys to turn pages."></div>
+      <button class="lid" data-cover aria-label="Open the book">
+        <span class="lid-front">
+          <span class="lid-rule"></span>
+          <span class="lid-word"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 176 140" class="lit-word " aria-hidden="true"><defs><linearGradient id="litwf-c1" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#FFE7A6"/><stop offset=".5" stop-color="#FFB35C"/><stop offset="1" stop-color="#FF7A35"/></linearGradient><radialGradient id="litwh-c1" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#FFB35C" stop-opacity=".5"/><stop offset="1" stop-color="#FFB35C" stop-opacity="0"/></radialGradient></defs><circle class="lit-glow" cx="102.0" cy="34" r="36" fill="url(#litwh-c1)"/><path d="M102.0 66 V58" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><g fill="currentColor"><path transform="translate(0.00 128) scale(0.064 -0.064)" d="M725 1282 677 1269Q653 1260 640.0 1245.5Q627 1231 627 1208V193Q627 153 648.0 136.5Q669 120 709 120H831Q886 120 925.5 135.0Q965 150 999.0 190.0Q1033 230 1068 306L1133 446Q1147 476 1168.5 486.0Q1190 496 1218 488Q1246 480 1258.0 460.5Q1270 441 1261 408L1166 53Q1152 7 1132.0 -14.5Q1112 -36 1073 -36Q1050 -36 1027.0 -27.0Q1004 -18 975.5 -9.0Q947 0 906 0H168Q131 0 113.5 15.5Q96 31 96 56Q96 101 142 118L190 131Q216 140 228.5 154.5Q241 169 241 192V1208Q241 1231 228.5 1245.5Q216 1260 190 1269L142 1282Q96 1299 96 1344Q96 1370 113.5 1385.0Q131 1400 168 1400H699Q737 1400 754.5 1385.0Q772 1370 772 1344Q772 1299 725 1282Z"/><path transform="translate(80.01 128) scale(0.064 -0.064)" d="M517 921V183Q517 149 525.0 134.0Q533 119 549 111L577 101Q596 93 605.5 80.0Q615 67 615 49Q615 26 598.5 13.0Q582 0 553 0H132Q103 0 86.5 13.0Q70 26 70 49Q70 67 80.0 79.5Q90 92 107 101L138 111Q154 119 162.0 134.0Q170 149 170 183V713Q170 742 161.5 753.5Q153 765 136 770L99 774Q81 780 71.5 790.0Q62 800 62 818Q62 837 75.0 849.5Q88 862 116 872L355 954Q392 966 414.0 971.5Q436 977 461 977Q486 977 501.5 961.5Q517 946 517 921Z"/><path transform="translate(119.50 128) scale(0.064 -0.064)" d="M111 842 71 855Q48 864 38.0 876.0Q28 888 28 905Q28 929 44.0 942.0Q60 955 87 955H145Q166 955 182.5 964.0Q199 973 220 998L358 1157Q384 1186 407.5 1200.0Q431 1214 454 1214Q478 1214 492.0 1198.0Q506 1182 506 1152V324Q506 252 532.5 214.5Q559 177 607 177Q644 177 664.5 193.5Q685 210 697.5 231.5Q710 253 722.5 270.0Q735 287 756 288Q773 288 783.0 276.0Q793 264 793 236Q793 165 750.5 106.0Q708 47 633.0 11.5Q558 -24 462 -24Q316 -24 235.5 47.0Q155 118 155 263V780Q155 808 144.5 820.5Q134 833 111 842ZM378 836V955H726Q753 955 768.5 943.5Q784 932 784 911Q784 879 753.0 857.5Q722 836 651 836Z"/></g><g class="lit-flame" style="transform-origin:102.0px 60px"><path d="M102.0 6 C113.0 22 121.0 36 116.0 47 C113.0 55 108.0 58 102.0 58 C96.0 58 91.0 55 88.0 47 C83.0 36 91.0 22 102.0 6 Z" fill="url(#litwf-c1)"/><path d="M102.0 28 C108.0 38 110.0 44 108.0 49 C106.0 53 104.0 55 102.0 55 C100.0 55 98.0 53 96.0 49 C94.0 44 96.0 38 102.0 28 Z" fill="#FFF6DC"/></g></svg></span>
+          <span class="lid-sub">a reader that moves like paper</span>
+          <span class="lid-orn" aria-hidden="true"></span>
+          <span class="lid-open">Tap to open</span>
+          <span class="lid-dim"></span>
+        </span>
+        <span class="lid-back"></span>
+      </button>
+    </div>
+  </div>
+  <p class="drag-hint" aria-hidden="true"><span class="hand-dot"></span>Now drag the corner</p>
+</section>
+
+<!-- I. THE TURN -->
+<section class="chapter turn" id="the-turn" data-chapter="I · The turn">
+  <div class="ch-head">
+    <span class="numeral" aria-hidden="true">I</span>
+    <p class="ch-kicker">Chapter one</p>
+    <h2 class="ch-title" data-letters>The turn</h2>
+  </div>
+  <div class="turn-grid">
+    <div class="prose">
+      <p class="dropcap">A page in Lit bends along a real fold line. It shows its back, casts a shadow and springs home if you change your mind. Flick to finish a turn; hesitate and it settles back.</p>
+      <p>Pick a style from the contents and turn a page. The current, next and previous pages wait in their own layers, so a turn starts on the very first frame of your drag.</p>
+      <ol class="contents" role="tablist" aria-label="Page-turn style">
+        <li><button role="tab" aria-selected="true" data-mode="curl"><span>Curl</span><i></i><em>a paper fold</em></button></li>
+        <li><button role="tab" aria-selected="false" data-mode="slide"><span>Slide</span><i></i><em>a parallax glide</em></button></li>
+        <li><button role="tab" aria-selected="false" data-mode="flip"><span>Flip</span><i></i><em>a hinge at the spine</em></button></li>
+        <li><button role="tab" aria-selected="false" data-mode="scroll"><span>Scroll</span><i></i><em>one long column</em></button></li>
+      </ol>
+    </div>
+    <figure class="turn-demo" data-par="0.06">
+      <div class="curlbook small" id="modeBook" tabindex="0" role="group" aria-roledescription="interactive book" aria-label="Page-turn demo. Drag, tap the edges or use the arrow keys."></div>
+      <figcaption class="turn-controls">
+        <button class="ib" data-turn="prev" aria-label="Previous page"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+        <span class="pageno" aria-live="polite">page <b data-pageno>1</b></span>
+        <button class="ib" data-turn="next" aria-label="Next page"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+      </figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- II. THE SHELF: scrolling down slides the shelf sideways -->
+<section class="shelf-scene" id="the-shelf" data-chapter="II · The shelf">
+  <div class="shelf-pin">
+    <div class="ch-head left">
+      <span class="numeral" aria-hidden="true">II</span>
+      <p class="ch-kicker">Chapter two</p>
+      <h2 class="ch-title" data-letters>The shelf</h2>
+      <p class="ch-sub">Covers lean toward you as they pass, rise onto the shelf and open straight into the page. Add your own EPUBs with a tap.</p>
+    </div>
+    <div class="shelf-rail">
+      <div class="shelf-track" data-shelf></div>
+      <div class="shelf-line" aria-hidden="true"></div>
+    </div>
+  </div>
+</section>
+
+<!-- III. INK: the whole chapter is a page you can recolour -->
+<section class="ink-page" id="ink" data-chapter="III · Ink" data-ink>
+  <div class="ink-spill" aria-hidden="true"></div>
+  <svg class="ribbon" viewBox="0 0 28 64" aria-hidden="true"><path d="M0 0h28v64l-14-10L0 64z"/><path class="sheen" d="M3 0h4v56l-4 3z"/></svg>
+  <div class="ink-in">
+    <div class="ch-head">
+      <p class="ch-kicker">Chapter three</p>
+      <h2 class="ch-title" data-letters>Ink</h2>
+    </div>
+    <p class="ink-text" data-aloud>The keeper climbed the hundred stairs at dusk. Below, the sea worked at the rocks the way it always had, patient and unhurried. <mark class="hl">He lit the great lamp and the whole coast seemed to exhale.</mark> Somewhere out there, a boat turned for home.</p>
+    <p class="ink-note"><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="ink-note-t">Lit reads aloud, lighting each sentence and turning the page for you. Select any line and the highlight sweeps in.</span></p>
+    <div class="ink-tools">
+      <div class="ink-group">
+        <span class="ink-label">Page colour</span>
+        <div class="swatches" role="radiogroup" aria-label="Reading theme"></div>
+      </div>
+      <div class="ink-group">
+        <span class="ink-label">Ribbon</span>
+        <div class="ribbon-colors" role="radiogroup" aria-label="Ribbon colour"></div>
+        <button class="btn btn-sm btn-line" data-ribbon-drop>Drop ribbon</button>
       </div>
     </div>
-  </section>
+  </div>
+</section>
 
-  <section class="show reveal">
-    <figure><img src="shots/turn.jpg" width="1024" height="768" loading="lazy" alt="Lit's two-page reading view with a page curling over the spine"></figure>
-    <div><h2>A page turn you can feel</h2><p>Drag a corner and the paper follows your finger, folds, casts its shadow and settles. Prefer something else? Choose Slide, Flip or Scroll. In a wide window the book opens into two pages.</p></div>
-  </section>
+<!-- IV. INSIGHTS: a fanned hand of cards -->
+<section class="chapter insights" id="insights" data-chapter="IV · Insights">
+  <div class="ch-head">
+    <span class="numeral" aria-hidden="true">IV</span>
+    <p class="ch-kicker">Chapter four</p>
+    <h2 class="ch-title" data-letters>Insights</h2>
+    <p class="ch-sub">Takeaways from famous books, written fresh as five-minute flashcards. Pick a card from the hand and turn it over.</p>
+  </div>
+  <div class="hand" data-par="0.04" data-hand role="group" aria-label="Insights flashcards"></div>
+  <p class="hand-tip" aria-live="polite" data-hand-tip>Pick a card</p>
+</section>
 
-  <section class="show flip reveal">
-    <figure><img src="shots/library.jpg" width="1024" height="768" loading="lazy" alt="Lit's library with a continue reading card and standing book covers"></figure>
-    <div><h2>A shelf worth coming back to</h2><p>Your current book waits under the lamp, glowing in the colour of its cover. Covers perk up as you point at them, pull back, then leap open into the page.</p></div>
-  </section>
+<!-- V. THE CATALOGUE: a library index-card quiz -->
+<section class="chapter catalogue" id="catalogue" data-chapter="V · The catalogue">
+  <div class="ch-head">
+    <span class="numeral" aria-hidden="true">V</span>
+    <p class="ch-kicker">Chapter five</p>
+    <h2 class="ch-title" data-letters>The catalogue</h2>
+    <p class="ch-sub">Not sure what to read? Lit asks three questions and finds a book for tonight. Try it.</p>
+  </div>
+  <div class="drawer" data-par="0.05" data-quiz>
+    <div class="drawer-slot"></div>
+    <div class="drawer-front" aria-hidden="true"><span class="drawer-label">READ · NEXT</span><span class="drawer-pull"></span></div>
+  </div>
+</section>
 
-  <section class="show reveal">
-    <figure><img src="shots/spotlight.jpg" width="1024" height="768" loading="lazy" alt="Lit's Spotlight view with books turning in three dimensions"></figure>
-    <div><h2>Four ways to see your books</h2><p>Shelves, Grid, List or Spotlight. Switch any time and every book flies to its new place.</p></div>
-  </section>
-
-  <section class="features" id="features">
-    <h2 class="reveal">Everything in one quiet place</h2>
-    <ul>
-      <li class="reveal"><b>Your files</b><p>EPUB, PDF, MOBI, AZW3, FB2, CBZ comics, TXT and HTML, without DRM.</p></li>
-      <li class="reveal"><b>Free classics</b><p>Find and download public-domain books from Project Gutenberg inside the apps.</p></li>
-      <li class="reveal"><b>Highlights and ribbons</b><p>Mark passages in four colours and drop a named ribbon bookmark on any page.</p></li>
-      <li class="reveal"><b>Read aloud</b><p>Let Lit read to you, following along sentence by sentence.</p></li>
-      <li class="reveal"><b>Made to read</b><p>Six reading themes, five fonts, adjustable size, spacing and margins.</p></li>
-      <li class="reveal"><b>Gentle goals</b><p>A daily reading goal with a streak, and a shower of candle sparks when you finish.</p></li>
-      <li class="reveal"><b>Updates itself</b><p>Settings shows when a new version is out and fetches it for you.</p></li>
-      <li class="reveal"><b>Yours, offline</b><p>No account. Books you add stay on your device.</p></li>
-    </ul>
-  </section>
-
-  <section class="get reveal" id="download">
-    <h2>Get Lit</h2>
-    <div class="dl-row center">
-      <a class="dl primary" data-dl="win" href="https://github.com/Raidor2050/lectio-releases/releases/latest/download/Lit-setup.exe"><b>Download for Windows</b><small>Windows 10 and 11</small></a>
-      <a class="dl" data-dl="apk" href="https://github.com/Raidor2050/lectio-releases/releases/latest/download/Lit.apk"><b>Download for Android</b><small>APK, Android 7 or newer</small></a>
+<!-- VI. TAKE IT HOME: download stamps on a checkout card -->
+<section class="chapter home" id="take-it-home" data-chapter="VI · Take it home">
+  <div class="home-grid">
+    <div class="ch-head left">
+      <span class="numeral" aria-hidden="true">VI</span>
+      <p class="ch-kicker">Chapter six</p>
+      <h2 class="ch-title" data-letters>Take it home</h2>
+      <p class="ch-sub">A native app for your phone and your desk, quick to open and light on battery. No account, no ads, no tracking. Your books stay on your device.</p>
+      <p class="ch-sub small" data-version-line>Version 0.2.2 is out now, free for Android and Windows.</p>
+      <p class="relnote" data-relnote><b>New in 0.2.2</b> <span>Smoother page turns and book opening, character animation, four library views, a daily reading goal, and in-app updates.</span></p>
     </div>
-    <p class="ver" data-ver></p>
-    <div class="how">
-      <div><b>Installing on Windows</b><p>Open the downloaded file. If Windows SmartScreen appears, choose <em>More info</em>, then <em>Run anyway</em>. Lit is not yet code-signed.</p></div>
-      <div><b>Installing on Android</b><p>Open the APK. When Android asks, allow your browser to install apps, then tap <em>Install</em>.</p></div>
+    <div class="checkout" data-par="0.06" data-checkout>
+      <div class="co-head"><span>LIT LENDING LIBRARY</span><span>No. 0001</span></div>
+      <div class="co-row co-cols" aria-hidden="true"><span>Format</span><span>Needs</span><span>Stamp</span></div>
+      <div class="co-row" data-row="android">
+        <span class="co-what"><b>Android</b><small data-dl-meta>APK · v0.2.2 · 30.4 MB</small></span>
+        <span class="co-needs">Android 7.0 or newer</span>
+        <a class="stamp" href="https://github.com/Raidor2050/lectio-releases/releases/latest/download/Lit.apk" data-dl="android" rel="noopener" aria-label="Download for Android">
+          <span>Download</span><small>for Android</small>
+        </a>
+      </div>
+      <div class="co-row" data-row="windows">
+        <span class="co-what"><b>Windows</b><small data-dl-meta>Installer · v0.2.2 · 4.8 MB</small></span>
+        <span class="co-needs">Windows 10 or 11</span>
+        <a class="stamp" href="https://github.com/Raidor2050/lectio-releases/releases/latest/download/Lit-setup.exe" data-dl="windows" rel="noopener" aria-label="Download for Windows">
+          <span>Download</span><small>for Windows</small>
+        </a>
+      </div>
+      <div class="co-row co-blank" aria-hidden="true"><span></span><span></span><span></span></div>
+      <p class="co-foot"><a href="https://github.com/Raidor2050/lectio-releases/releases" rel="noopener">All releases and release notes</a> · <a href="app/">Try it in your browser</a></p>
     </div>
-  </section>
+  </div>
+
+  <div class="footnotes">
+    <p class="fn-title">Notes</p>
+    <details>
+      <summary><sup>1</sup> How do I install the Android app?</summary>
+      <p>Download the APK and open it. Android asks once to allow installs from your browser or files app; allow it, then tap Install. Lit checks for new versions and offers each update in the app.</p>
+    </details>
+    <details>
+      <summary><sup>2</sup> Windows says it protected my PC. Is that normal?</summary>
+      <p>New apps without a long download history can show a SmartScreen notice. Choose More info, then Run anyway. After that, Lit updates itself from inside the app.</p>
+    </details>
+    <details>
+      <summary><sup>3</sup> Which books can I read?</summary>
+      <p>EPUB, PDF, MOBI, AZW3, FB2, CBZ comics, TXT and HTML, as long as they are DRM-free, plus free public-domain classics from Project Gutenberg inside the app. Books you add stay on your device, not on a server.</p>
+    </details>
+  </div>
+</section>
+
 </main>
 
-<footer><p>Lit is an independent ebook reader. <a href="app/">Open it in your browser</a>.</p></footer>
-<script src="site.js"></script>
+<footer class="colophon">
+  <p class="end">the end</p>
+  <span class="end-candle"><svg xmlns="http://www.w3.org/2000/svg" viewBox="212 150 600 680" aria-hidden="true" focusable="false" class="lit-candle"><defs>
+  <radialGradient id="bg-e" cx="50%" cy="36%" r="70%"><stop offset="0" stop-color="#2C1F26"/><stop offset=".55" stop-color="#17141C"/><stop offset="1" stop-color="#0F0E13"/></radialGradient>
+  <radialGradient id="halo-e" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#FFB35C" stop-opacity=".55"/><stop offset=".45" stop-color="#FF9A4A" stop-opacity=".18"/><stop offset="1" stop-color="#FF9A4A" stop-opacity="0"/></radialGradient>
+  <linearGradient id="wax-e" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#D8C3A2"/><stop offset=".38" stop-color="#FFF4E0"/><stop offset=".7" stop-color="#EFDDBE"/><stop offset="1" stop-color="#C9B08A"/></linearGradient>
+  <linearGradient id="waxshade-e" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#FFD9A0" stop-opacity=".55"/><stop offset=".35" stop-color="#FFD9A0" stop-opacity="0"/><stop offset="1" stop-color="#5A3A2A" stop-opacity=".28"/></linearGradient>
+  <linearGradient id="flame-e" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#FFE7A6"/><stop offset=".45" stop-color="#FFB35C"/><stop offset="1" stop-color="#FF7A35"/></linearGradient>
+  <linearGradient id="dish-e" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#3A3542"/><stop offset="1" stop-color="#1E1B24"/></linearGradient>
+</defs><circle cx="512" cy="330" r="260" fill="url(#halo-e)"/>
+<ellipse cx="512" cy="792" rx="176" ry="34" fill="url(#dish-e)"/>
+<ellipse cx="512" cy="782" rx="150" ry="22" fill="#2B2834"/>
+<path d="M412 486 Q412 470 428 470 H596 Q612 470 612 486 V772 Q612 786 596 786 H428 Q412 786 412 772 Z" fill="url(#wax-e)"/>
+<path d="M412 486 Q412 470 428 470 H596 Q612 470 612 486 V772 Q612 786 596 786 H428 Q412 786 412 772 Z" fill="url(#waxshade-e)"/>
+<path d="M412 492 Q412 470 434 470 H590 Q612 470 612 492 V506 Q596 500 586 512 Q578 530 580 556 Q581 578 570 580 Q558 580 558 556 V520 Q552 508 536 512 Q470 520 440 508 Q430 504 430 520 V600 Q430 616 421 616 Q412 616 412 600 Z" fill="#FFF7E8" opacity=".9"/>
+<ellipse cx="512" cy="474" rx="96" ry="12" fill="#FFE8C2"/>
+<path d="M512 476 Q509 456 514 432" fill="none" stroke="#2A2024" stroke-width="9" stroke-linecap="round"/>
+<g class="lit-flame">
+<path d="M512 196 C556 268 594 330 574 384 C560 420 536 438 512 438 C488 438 464 420 450 384 C430 330 468 268 512 196 Z" fill="url(#flame-e)"/>
+<path d="M512 292 C536 338 548 370 538 398 C530 418 521 426 512 426 C503 426 494 418 486 398 C476 370 488 338 512 292 Z" fill="#FFF6DC"/>
+<ellipse cx="512" cy="430" rx="18" ry="8" fill="#9DB2FF" opacity=".55"/>
+</g></svg></span>
+  <div class="foot-grid">
+    <div class="foot-brand">
+      <a class="mark" href="#top" aria-label="Lit, back to the cover"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 176 140" class="lit-word mark-word" aria-hidden="true"><defs><linearGradient id="litwf-f" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#FFE7A6"/><stop offset=".5" stop-color="#FFB35C"/><stop offset="1" stop-color="#FF7A35"/></linearGradient><radialGradient id="litwh-f" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#FFB35C" stop-opacity=".5"/><stop offset="1" stop-color="#FFB35C" stop-opacity="0"/></radialGradient></defs><circle class="lit-glow" cx="102.0" cy="34" r="36" fill="url(#litwh-f)"/><path d="M102.0 66 V58" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><g fill="currentColor"><path transform="translate(0.00 128) scale(0.064 -0.064)" d="M725 1282 677 1269Q653 1260 640.0 1245.5Q627 1231 627 1208V193Q627 153 648.0 136.5Q669 120 709 120H831Q886 120 925.5 135.0Q965 150 999.0 190.0Q1033 230 1068 306L1133 446Q1147 476 1168.5 486.0Q1190 496 1218 488Q1246 480 1258.0 460.5Q1270 441 1261 408L1166 53Q1152 7 1132.0 -14.5Q1112 -36 1073 -36Q1050 -36 1027.0 -27.0Q1004 -18 975.5 -9.0Q947 0 906 0H168Q131 0 113.5 15.5Q96 31 96 56Q96 101 142 118L190 131Q216 140 228.5 154.5Q241 169 241 192V1208Q241 1231 228.5 1245.5Q216 1260 190 1269L142 1282Q96 1299 96 1344Q96 1370 113.5 1385.0Q131 1400 168 1400H699Q737 1400 754.5 1385.0Q772 1370 772 1344Q772 1299 725 1282Z"/><path transform="translate(80.01 128) scale(0.064 -0.064)" d="M517 921V183Q517 149 525.0 134.0Q533 119 549 111L577 101Q596 93 605.5 80.0Q615 67 615 49Q615 26 598.5 13.0Q582 0 553 0H132Q103 0 86.5 13.0Q70 26 70 49Q70 67 80.0 79.5Q90 92 107 101L138 111Q154 119 162.0 134.0Q170 149 170 183V713Q170 742 161.5 753.5Q153 765 136 770L99 774Q81 780 71.5 790.0Q62 800 62 818Q62 837 75.0 849.5Q88 862 116 872L355 954Q392 966 414.0 971.5Q436 977 461 977Q486 977 501.5 961.5Q517 946 517 921Z"/><path transform="translate(119.50 128) scale(0.064 -0.064)" d="M111 842 71 855Q48 864 38.0 876.0Q28 888 28 905Q28 929 44.0 942.0Q60 955 87 955H145Q166 955 182.5 964.0Q199 973 220 998L358 1157Q384 1186 407.5 1200.0Q431 1214 454 1214Q478 1214 492.0 1198.0Q506 1182 506 1152V324Q506 252 532.5 214.5Q559 177 607 177Q644 177 664.5 193.5Q685 210 697.5 231.5Q710 253 722.5 270.0Q735 287 756 288Q773 288 783.0 276.0Q793 264 793 236Q793 165 750.5 106.0Q708 47 633.0 11.5Q558 -24 462 -24Q316 -24 235.5 47.0Q155 118 155 263V780Q155 808 144.5 820.5Q134 833 111 842ZM378 836V955H726Q753 955 768.5 943.5Q784 932 784 911Q784 879 753.0 857.5Q722 836 651 836Z"/></g><g class="lit-flame" style="transform-origin:102.0px 60px"><path d="M102.0 6 C113.0 22 121.0 36 116.0 47 C113.0 55 108.0 58 102.0 58 C96.0 58 91.0 55 88.0 47 C83.0 36 91.0 22 102.0 6 Z" fill="url(#litwf-f)"/><path d="M102.0 28 C108.0 38 110.0 44 108.0 49 C106.0 53 104.0 55 102.0 55 C100.0 55 98.0 53 96.0 49 C94.0 44 96.0 38 102.0 28 Z" fill="#FFF6DC"/></g></svg></a>
+      <p>An ebook reader that moves like paper. Made for slow evenings and fast pages.</p>
+    </div>
+    <nav class="foot-col" aria-label="Download">
+      <b>Download</b>
+      <a href="https://github.com/Raidor2050/lectio-releases/releases/latest/download/Lit.apk" data-foot-dl="android">Android APK</a>
+      <a href="https://github.com/Raidor2050/lectio-releases/releases/latest/download/Lit-setup.exe" data-foot-dl="windows">Windows installer</a>
+      <a href="https://github.com/Raidor2050/lectio-releases/releases" rel="noopener">Release notes</a>
+    </nav>
+    <nav class="foot-col" aria-label="Chapters">
+      <b>Explore</b>
+      <a href="#the-turn">Page turns</a>
+      <a href="#the-shelf">Library</a>
+      <a href="#insights">Insights</a>
+      <a href="#catalogue">Book quiz</a>
+      <a href="app/">Try in your browser</a>
+    </nav>
+  </div>
+  <div class="foot-small">
+    <span>&copy; 2026 Lit</span>
+    <span>Set in Fraunces, Literata, Figtree and Courier Prime. The sample story and covers are original; the classic titles shown are in the public domain.</span>
+  </div>
+</footer>
+
+<script src="assets/js/curl.js?v=7" defer></script>
+<script src="assets/js/site.js?v=7" defer></script>
 </body>
 </html>
