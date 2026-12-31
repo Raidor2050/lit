@@ -1,5 +1,5 @@
 // Lit: Discover. Browse free public-domain books from Project Gutenberg
-// (through the Gutendex JSON API) in horizontally scrolling collections,
+// (through Gutenberg's own OPDS feed) in horizontally scrolling collections,
 // search, pick a language, open a book's detail sheet and download its EPUB
 // with live progress. Remote text is always escaped or set as textContent.
 'use strict';
@@ -22,9 +22,9 @@ const Net = (() => {
     } catch (e) { clearTimeout(t); throw e; }
   }
 
-  async function fetchJSON(url) {
+  async function fetchText(url) {
     const { res, t } = await request(url, 25000);
-    try { return await res.json(); } finally { clearTimeout(t); }
+    try { return await res.text(); } finally { clearTimeout(t); }
   }
 
   // Streams the body so progress can be shown. onProgress(fraction or -1 when
@@ -53,12 +53,13 @@ const Net = (() => {
     return out.buffer;
   }
 
-  return { native, fetchJSON, fetchBytes };
+  return { native, fetchText, fetchBytes };
 })();
 
 const Catalog = (() => {
-  const API = 'https://gutendex.com/books/';
   const SITE = 'https://www.gutenberg.org';
+  const FEED = `${SITE}/ebooks/search.opds/`;
+  const PAGE = 25;
   const ROWS = [
     { key: 'popular', title: 'Popular now', q: {} },
     { key: 'fiction', title: 'Fiction classics', q: { topic: 'fiction' } },
@@ -72,10 +73,12 @@ const Catalog = (() => {
     { key: 'history', title: 'History', q: { topic: 'history' } },
     { key: 'horror', title: 'Horror', q: { topic: 'horror' } },
   ];
-  // Short classics, each well under 100 printed pages. Titles are checked so a wrong id never shows up here.
-  const SHORT = [[1952, 'Yellow Wall'], [1080, 'Modest Proposal'], [5200, 'Metamorphosis'], [11231, 'Bartleby'], [41, 'Sleepy Hollow'],
-    [7256, 'Gift of the Magi'], [68283, 'Cthulhu'], [43, 'Jekyll'], [46, 'Christmas Carol'], [844, 'Earnest'], [1250, 'Anthem'],
-    [132, 'Art of War'], [147, 'Common Sense'], [4507, 'Man Thinketh']];
+  // Short classics, each well under 100 printed pages. Listed here so the row never waits on the network.
+  const SHORT = [[1952, 'The Yellow Wallpaper', 'Charlotte Perkins Gilman'], [1080, 'A Modest Proposal', 'Jonathan Swift'], [5200, 'Metamorphosis', 'Franz Kafka'],
+    [11231, 'Bartleby, the Scrivener', 'Herman Melville'], [41, 'The Legend of Sleepy Hollow', 'Washington Irving'], [7256, 'The Gift of the Magi', 'O. Henry'],
+    [68283, 'The Call of Cthulhu', 'H. P. Lovecraft'], [43, 'The Strange Case of Dr. Jekyll and Mr. Hyde', 'Robert Louis Stevenson'], [46, 'A Christmas Carol', 'Charles Dickens'],
+    [844, 'The Importance of Being Earnest', 'Oscar Wilde'], [1250, 'Anthem', 'Ayn Rand'], [132, 'The Art of War', 'Sunzi'], [147, 'Common Sense', 'Thomas Paine'],
+    [4507, 'As a Man Thinketh', 'James Allen']];
   const TOPIC_NAME = { 'detective': 'Mystery', 'love stories': 'Romance', 'conduct of life': 'Self-improvement', humor: 'Humour' };
   const topicTitle = t => TOPIC_NAME[t] || t[0].toUpperCase() + t.slice(1);
   function rows() {
@@ -83,7 +86,7 @@ const Catalog = (() => {
     try { mine = (api.forYou() || []).slice(0, 3); } catch {}
     return [
       ...mine.map((t, i) => ({ key: 'fy' + i, title: `For you · ${topicTitle(t)}`, q: { topic: t }, mine: true })),
-      { key: 'short', title: 'Under 100 pages', q: { ids: SHORT.map(x => x[0]).join(','), languages: '' }, sub: 'Classics you can finish in an evening', check: SHORT },
+      { key: 'short', title: 'Under 100 pages', q: { short: true }, sub: 'Classics you can finish in an evening' },
       ...ROWS,
     ];
   }
@@ -139,44 +142,73 @@ const Catalog = (() => {
   }
   let langNames = null;
   function langName(code) {
+    if (code.length > 3) return code;   // already a name, from the feed
     try { langNames = langNames || new Intl.DisplayNames(['en'], { type: 'language' }); return langNames.of(code) || code; } catch { return code; }
   }
-  function pickEpub(f) {
-    const urls = Object.entries(f || {}).filter(([k]) => k.startsWith('application/epub')).map(([, v]) => safeURL(v)).filter(Boolean);
-    return urls.find(u => /epub3\.images/.test(u)) || urls.find(u => /images/.test(u)) || urls[0] || null;
+  // ---------- Gutenberg's feed ----------
+  const tagText = (el, tag) => clean(el.getElementsByTagName(tag)[0]?.textContent);
+  const idOf = e => +(/\/ebooks\/(\d+)\.opds/.exec(tagText(e, 'id'))?.[1] || 0);
+  function parseFeed(xml) {
+    const d = new DOMParser().parseFromString(xml, 'application/xml');
+    if (d.documentElement.localName !== 'feed') throw new Error('Unexpected answer from Project Gutenberg');
+    return d;
   }
-  function toBook(r) {
-    if (!r || !Number.isInteger(r.id) || r.id <= 0) return null;
-    const epub = pickEpub(r.formats);
-    if (!epub || (r.media_type && r.media_type !== 'Text')) return null;
-    const title = clean(r.title) || 'Untitled';
-    const authors = (Array.isArray(r.authors) ? r.authors : []).map(a => person(a && a.name)).filter(Boolean);
-    const subjects = [...new Set((Array.isArray(r.subjects) ? r.subjects : []).map(s => clean(s).split(' -- ')[0]))].filter(Boolean);
+  // One object per book, shared by every list that shows it; details are filled in when opened.
+  function makeBook(id, title, authors, lang) {
+    if (books.has(id)) return books.get(id);
     const b = {
-      id: r.id, title, short: title.split(/[;:]\s|\s—\s/)[0], authors, author: authors.slice(0, 2).join(' & ') || 'Anonymous',
-      subjects, langs: (Array.isArray(r.languages) ? r.languages : []).map(clean).filter(Boolean),
-      downloads: Number(r.download_count) || 0, epub, cover: safeURL(r.formats && r.formats['image/jpeg']),
-      summary: clean(Array.isArray(r.summaries) ? r.summaries[0] : ''), hue: hashHue(title),
+      id, title, short: title.split(/[;:]\s|\s—\s/)[0], authors, author: authors.slice(0, 2).join(' & ') || 'Anonymous',
+      subjects: [], langs: lang ? [lang] : [], downloads: 0, summary: '', full: false, hue: hashHue(title),
+      epub: `${SITE}/ebooks/${id}.epub3.images`, cover: safeURL(`${SITE}/cache/epub/${id}/pg${id}.cover.medium.jpg`),
     };
-    books.set(b.id, b); return b;
+    books.set(id, b); return b;
   }
-  function apiURL(params, page) {
-    const u = new URL(API);
-    const p = { mime_type: 'application/epub', languages: state.lang, ...params, page: page > 1 ? page : '' };
-    for (const [k, v] of Object.entries(p)) if (v !== undefined && v !== null && v !== '') u.searchParams.set(k, v);
-    return u.href;
-  }
-  function load(params, page = 1) {
-    const url = apiURL(params, page);
+  function cached(url, read) {
     if (!cache.has(url)) {
-      const p = queued(() => Net.fetchJSON(url)).then(j => ({
-        count: Number(j && j.count) || 0, more: !!(j && j.next),
-        books: (Array.isArray(j && j.results) ? j.results : []).map(toBook).filter(Boolean),
-      }));
+      const p = queued(() => Net.fetchText(url)).then(xml => read(parseFeed(xml)));
       p.catch(() => cache.delete(url));
       cache.set(url, p);
     }
     return cache.get(url);
+  }
+  function detail(id) {
+    return cached(`${SITE}/ebooks/${id}.opds`, d => {
+      const e = d.getElementsByTagName('entry')[0];
+      if (!e) throw new Error('No such book');
+      const lines = [...e.getElementsByTagName('p')].map(p => clean(p.textContent));
+      const all = k => lines.filter(l => l.startsWith(k + ': ')).map(l => l.slice(k.length + 2));
+      // "Austen, Jane, 1775-1817" -> "Jane Austen"
+      const authors = all('Author').map(a => person(a.replace(/,\s*[^,]*\d[^,]*$/, ''))).filter(Boolean);
+      const b = makeBook(id, tagText(e, 'title') || 'Untitled', authors, '');
+      Object.assign(b, {
+        subjects: [...new Set(all('Subject').map(x => x.split(' -- ')[0]))],
+        summary: all('Summary')[0] || '', downloads: +all('Downloads')[0] || 0, full: true,
+      });
+      if (all('Language').length) b.langs = all('Language');
+      return b;
+    });
+  }
+  function searchURL(params, page) {
+    const u = new URL(FEED);
+    const words = clean(clean(params.topic || params.search || '').replace(/[^\p{L}\p{N}' -]+/gu, ' '));
+    const q = [words, state.lang && `l.${state.lang}`].filter(Boolean).join(' ');
+    u.searchParams.set('sort_order', 'downloads');
+    if (q) u.searchParams.set('query', q);
+    if (page > 1) u.searchParams.set('start_index', (page - 1) * PAGE + 1);
+    return u.href;
+  }
+  function load(params, page = 1) {
+    if (params.short) return Promise.resolve({ more: false, books: SHORT.map(([id, title, author]) => makeBook(id, title, [author], 'en')) });
+    const lang = state.lang;
+    return cached(searchURL(params, page), d => ({
+      more: [...d.getElementsByTagName('link')].some(l => l.getAttribute('rel') === 'next'),
+      books: [...d.getElementsByTagName('entry')].map(e => {
+        const id = idOf(e);
+        if (!id) return null;   // the feed also lists shortcuts to authors and subjects
+        const by = tagText(e, 'content');
+        return makeBook(id, tagText(e, 'title') || 'Untitled', by && !/^[\d,]+ downloads$/.test(by) ? [by] : [], lang);
+      }).filter(Boolean),
+    }));
   }
   const DEFAULT_SHELF = () => false;
   const onShelf = id => (api.isOnShelf !== DEFAULT_SHELF ? !!safe(() => api.isOnShelf(id)) : dlSet.has(id));
@@ -196,7 +228,7 @@ const Catalog = (() => {
   const cardHTML = (b, i) => `<button class="cat-card${onShelf(b.id) ? ' cat-has' : ''}" data-id="${b.id}" style="--i:${i}" aria-label="${esc(b.title)}, by ${esc(b.author)}">${coverHTML(b)}<span class="cat-t">${esc(b.short)}</span><span class="cat-a">${esc(b.author)}</span></button>`;
   const skeletons = (n, ghost) => Array.from({ length: n }, () => `<span class="cat-card cat-sk${ghost ? ' cat-ghost' : ''}" aria-hidden="true"><span class="cat-cover"></span><span class="cat-t"></span><span class="cat-a"></span></span>`).join('');
   const rowHTML = r => `
-    <section class="cat-row${r.mine ? ' cat-mine' : ''}${r.check ? ' cat-short' : ''}" data-row="${r.key}" aria-labelledby="cat-r-${r.key}">
+    <section class="cat-row${r.mine ? ' cat-mine' : ''}${r.q.short ? ' cat-short' : ''}" data-row="${r.key}" aria-labelledby="cat-r-${r.key}">
       <div class="cat-rh">
         <h3 id="cat-r-${r.key}">${esc(r.title)}${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</h3>
         <button class="cat-all" data-all="${r.key}">See all</button>
@@ -214,7 +246,7 @@ const Catalog = (() => {
             <p class="cat-src">Books from <a href="${SITE}" target="_blank" rel="noopener noreferrer" data-ext>Project Gutenberg</a>, free in the public domain</p>
           </div>
           <div class="cat-tools">
-            <label class="cat-search">${ic('search')}<input type="search" placeholder="Search titles and authors" aria-label="Search Project Gutenberg" enterkeyhint="search" autocomplete="off" spellcheck="false"><button class="cat-clear" type="button" aria-label="Clear search">${ic('close')}</button></label>
+            <label class="cat-search">${ic('search')}<input type="search" placeholder="Search books" aria-label="Search Project Gutenberg" enterkeyhint="search" autocomplete="off" spellcheck="false"><button class="cat-clear" type="button" aria-label="Clear search">${ic('close')}</button></label>
             <label class="cat-lang">${ic('globe')}<select aria-label="Book language">${LANGS.map(([c, n]) => `<option value="${c}"${c === state.lang ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
           </div>
         </header>
@@ -241,7 +273,6 @@ const Catalog = (() => {
     const token = state.token;
     try {
       let { books: list } = await load(r.q);
-      if (r.check) { const want = new Map(r.check); list = list.filter(b => want.has(b.id) && b.title.toLowerCase().includes(want.get(b.id).toLowerCase())).sort((a, b) => r.check.findIndex(x => x[0] === a.id) - r.check.findIndex(x => x[0] === b.id)); }
       if (token !== state.token || !sec.isConnected) return;
       track.innerHTML = list.length ? list.slice(0, 24).map(cardHTML).join('') : '<p class="cat-empty">Nothing here in this language yet.</p>';
       stagger($$('.cat-card', track));
@@ -296,9 +327,10 @@ const Catalog = (() => {
       grid.insertAdjacentHTML('beforeend', res.books.map((b, i) => cardHTML(b, start + i)).join(''));
       stagger($$('.cat-card', grid).slice(start));
       L.more = res.more;
-      $('.cat-count', body).textContent = res.count ? `${res.count.toLocaleString()} ${res.count === 1 ? 'book' : 'books'}` : '';
+      const shown = grid.querySelectorAll('.cat-card').length;
+      $('.cat-count', body).textContent = shown ? `${shown}${res.more ? '+' : ''} ${shown === 1 ? 'book' : 'books'}` : '';
       foot.innerHTML = res.more ? '<button class="btn cat-more">Show more</button>' : '';
-      if (!res.count) grid.innerHTML = `<p class="cat-empty">No books match. Try another spelling, or a different language.</p>`;
+      if (!shown) grid.innerHTML = `<p class="cat-empty">No books match. Try another spelling, or a different language.</p>`;
     } catch (err) {
       if (token !== state.token) return;
       const kind = kindOf(err);
@@ -390,6 +422,9 @@ const Catalog = (() => {
       </div>`;
     document.body.append(S.scrim, S.el);
     S.scrim.addEventListener('click', closeSheet);
+    // the sheet lives outside the page root, so its cover needs its own fade-in
+    S.el.addEventListener('load', e => { if (e.target.tagName === 'IMG') e.target.classList.add('ok'); }, true);
+    S.el.addEventListener('error', e => { if (e.target.tagName === 'IMG') e.target.remove(); }, true);
     $('.cat-x', S.el).addEventListener('click', closeSheet);
     $('.cat-dl', S.el).addEventListener('click', () => download(S.id));
     $('.cat-web', S.el).addEventListener('click', e => openExternal(e, e.currentTarget.href));
@@ -404,6 +439,14 @@ const Catalog = (() => {
     dragToDismiss();
   }
 
+  function paintInfo(b) {
+    $('.cat-s-by', S.el).textContent = b.authors.length ? b.authors.join(', ') : 'Anonymous';
+    $('.cat-s-meta', S.el).textContent = [b.langs.map(langName).join(', '), b.downloads ? `${b.downloads.toLocaleString()} downloads` : ''].filter(Boolean).join(' · ');
+    const tags = $('.cat-tags', S.el); tags.textContent = '';
+    for (const s of b.subjects.slice(0, 4)) { const t = document.createElement('span'); t.textContent = s; tags.append(t); }
+    $('.cat-sum', S.el).textContent = b.summary.replace(/\s*\(This is an automatically generated summary\.\)\s*$/i, '');
+  }
+
   function openSheet(id, card) {
     const b = books.get(id); if (!b || S.closing) return;
     if (!S.el) buildSheet();
@@ -411,11 +454,8 @@ const Catalog = (() => {
     const coverBox = $('.cat-s-cover', S.el);
     coverBox.innerHTML = coverHTML(b);
     $('#cat-s-title', S.el).textContent = b.title;
-    $('.cat-s-by', S.el).textContent = b.authors.length ? b.authors.join(', ') : 'Anonymous';
-    $('.cat-s-meta', S.el).textContent = [b.langs.map(langName).join(', '), b.downloads ? `${b.downloads.toLocaleString()} downloads` : ''].filter(Boolean).join(' · ');
-    const tags = $('.cat-tags', S.el); tags.textContent = '';
-    for (const s of b.subjects.slice(0, 4)) { const t = document.createElement('span'); t.textContent = s; tags.append(t); }
-    $('.cat-sum', S.el).textContent = b.summary.replace(/\s*\(This is an automatically generated summary\.\)\s*$/i, '');
+    paintInfo(b);
+    if (!b.full) detail(id).then(() => { if (S.id === id && !S.el.hidden) paintInfo(b); }).catch(() => {});
     $('.cat-web', S.el).href = `${SITE}/ebooks/${b.id}`;
     paintBtn(false);
     S.el.classList.toggle('cat-calm', calm());
@@ -534,7 +574,13 @@ const Catalog = (() => {
     const repaint = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; if (S.id === id) paintBtn(true); }); };
     repaint();
     try {
-      const buf = await Net.fetchBytes(b.epub, (p, got) => { d.p = p; d.got = got; repaint(); });
+      const progress = (p, got) => { d.p = p; d.got = got; repaint(); };
+      let buf;
+      // not every book has the illustrated EPUB 3; fall back to the plainer files
+      for (const kind of ['epub3.images', 'epub.images', 'epub.noimages']) {
+        try { buf = await Net.fetchBytes(`${SITE}/ebooks/${id}.${kind}`, progress); break; }
+        catch (e) { if (e.status !== 404 || kind === 'epub.noimages') throw e; }
+      }
       const head = new Uint8Array(buf, 0, Math.min(4, buf.byteLength));
       if (head[0] !== 0x50 || head[1] !== 0x4b) throw Object.assign(new Error('Not an EPUB'), { name: 'FormatError' });
       d.p = 1; d.phase = 'save'; repaint();
@@ -588,7 +634,7 @@ const Catalog = (() => {
     isOnShelf: DEFAULT_SHELF,
     // Optional override: (sourceId) => open that downloaded book in the reader.
     onOpen: null,
-    // Override: Gutendex topics the reader likes (from the quiz), shown as "For you" rows.
+    // Override: search topics the reader likes (from the quiz), shown as "For you" rows.
     forYou: () => (typeof Quiz !== 'undefined' ? Quiz.topicQueries() : []),
     // Rebuild the collection rows (e.g. after the quiz changes what the reader likes).
     refreshRows() { if (root && !state.list) { state.token++; showRows(false); } },
@@ -596,7 +642,7 @@ const Catalog = (() => {
     async openBookById(id) {
       id = +id; if (!root || !Number.isInteger(id) || id <= 0) return false;
       if (!books.has(id)) {
-        try { await load({ ids: String(id), languages: '' }); } catch (err) { note(kindOf(err) === 'error' ? null : kindOf(err)); return false; }
+        try { await detail(id); } catch (err) { note(kindOf(err) === 'error' ? null : kindOf(err)); return false; }
       }
       if (!books.has(id)) return false;
       const card = $(`.cat-card[data-id="${id}"]`, root);

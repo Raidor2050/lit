@@ -211,3 +211,7 @@
 .ins-rm .ins-empty-r,.ins-rm .ins-done,.ins-rm .ins-done .ins-ic{animation:none;stroke-dashoffset:0}
 .ins-rm .ins-pill,.ins-rm .ins-body,.ins-rm .ins-prog i,.ins-rm .ins-dots i{transition:none}
 @keyframes ins-fade{from{opacity:0}}
+
+/* cover titles scale with the cover, not the window, so long words fit */
+.ins-cover{container-type:inline-size}
+.ins-cover .ins-cv-t{font-size:clamp(13px,12.5cqw,21px);overflow-wrap:break-word;hyphens:auto;-webkit-hyphens:auto}

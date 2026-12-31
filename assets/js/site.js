@@ -577,10 +577,10 @@
   /* ---------- VI. downloads ---------- */
   const ua = navigator.userAgent;
   const os = /Android/i.test(ua) ? 'android' : /Windows/i.test(ua) ? 'windows' : null;
-  const dlA = $('[data-dl="android"]'), dlW = $('[data-dl="windows"]'), primary = $('[data-dl-primary]');
+  const dlA = $('[data-dl="android"]'), dlW = $('[data-dl="windows"]');
   if (os) {
     $(`[data-row="${os}"]`).classList.add('mine');
-    $('span', primary).textContent = os === 'android' ? 'Download for Android' : 'Download for Windows';
+
   }
   const fmt = b => b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.round(b / 1024) + ' KB';
   function apply(rel) {
@@ -601,8 +601,8 @@
       if (gl && os === 'android') { gl.href = apk.browser_download_url; $('[data-getbar-meta]').textContent = `Free · v${v} · ${fmt(apk.size)}`; }
     }
     if (win) { const fw = $('[data-foot-dl="windows"]'); if (fw) fw.href = win.browser_download_url; }
-    if (os === 'android' && apk) primary.href = apk.browser_download_url;
-    if (os === 'windows' && win) primary.href = win.browser_download_url;
+    if (apk) $('[data-get="android"]').href = apk.browser_download_url;
+    if (win) $('[data-get="windows"]').href = win.browser_download_url;
   }
   try {
     const c = JSON.parse(sessionStorage.getItem('lit-rel') || 'null');

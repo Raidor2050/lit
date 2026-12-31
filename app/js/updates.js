@@ -9,9 +9,9 @@
 'use strict';
 
 const Updates = (() => {
-  const VERSION = '0.2.2';
+  const VERSION = '0.2.4';
   // Finished apps are published to a separate public repo, so the code repo can stay private.
-  const REPO = 'Raidor2050/lectio-releases';
+  const REPO = 'Raidor2050/lit-releases';
   const LATEST = `https://api.github.com/repos/${REPO}/releases/latest`;
   const T = () => window.__TAURI__;
   const isAndroid = /Android/i.test(navigator.userAgent);

@@ -57,7 +57,7 @@ input,textarea,select{font:inherit;color:var(--tx)}
 .h1{font:700 30px/1.1 var(--disp);letter-spacing:-.015em;margin:0}
 .word{font:700 clamp(30px,6vw,40px)/1 var(--disp);letter-spacing:-.02em;margin:0;color:var(--tx)}
 @keyframes flicker{0%,100%{opacity:1}46%{opacity:.85}48%{opacity:1}52%{opacity:.7}54%{opacity:1}}
-.greet{color:var(--tx-soft);margin:2px 0 18px}
+.greet{color:var(--tx-soft);margin:2px auto 18px}
 
 .nav{position:fixed;z-index:20;left:50%;bottom:calc(12px + var(--sab));transform:translateX(-50%);display:flex;gap:2px;padding:6px;border-radius:24px;background:color-mix(in srgb,var(--s1) 96%,transparent);box-shadow:var(--e3);border:1px solid var(--stroke)}
 .nav button{position:relative;z-index:1;width:76px;height:52px;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--tx-faint);transition:color .25s}
@@ -493,7 +493,7 @@ html.calm .aurora i,html.calm .hero::before,html.calm .qb-art i{animation:none!i
 .ind{position:absolute;left:0;top:4px;height:36px;border-radius:999px;background:var(--s3);box-shadow:inset 0 0 0 1px var(--amber-line),0 2px 8px rgba(0,0,0,.3);transition:transform .45s var(--spring-std,var(--spring)),width .45s var(--spring-std,var(--spring))}
 .toast:not(.on){visibility:hidden;transition:transform .3s,opacity .25s,visibility 0s .3s}
 /* app settings sheet */
-.as-row{display:flex;flex-direction:column;gap:8px;padding:10px 0;border-top:1px solid var(--stroke)}
+.as-row{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:10px 0;border-top:1px solid var(--stroke)}
 .as-row:first-child{border-top:0}
 .as-row>label{font:600 13px var(--ui);color:var(--tx-soft)}
 .as-row .seg{align-self:stretch}.as-row .seg button{flex:1}
@@ -541,3 +541,16 @@ html.calm .aurora i,html.calm .hero::before,html.calm .qb-art i{animation:none!i
 html.calm .lit-flame,html.calm .lit-glow,html.calm .boot-candle .lit-flame,html.calm .boot-halo,html.calm .boot-word{animation:none!important}
 html.calm .boot{display:none}
 @media (prefers-reduced-motion:reduce){.lit-flame,.lit-glow{animation:none}}
+
+/* the toolbars cover the page's running head and number: hide them so they don't show through */
+.head,.head2,.folio{transition:opacity .25s}
+#reader.chrome .head,#reader.chrome .head2,#reader.chrome .folio{opacity:0}
+.tg{white-space:nowrap}
+/* narrow phones */
+@media (max-width:599px){
+  .hero{align-items:center}
+  #segFont{flex-basis:100%}
+  .lib-bar>*{flex:1 1 100%}
+  .lib-bar .seg button{flex:1}
+  .lib-bar .goal{justify-content:center}
+}
