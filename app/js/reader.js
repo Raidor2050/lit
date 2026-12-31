@@ -41,9 +41,32 @@ const Reader = (() => {
     layer.head.textContent = spread ? book.title : c.title;
     layer.head2.textContent = c.title;
     const folio = n => spread ? `<span>${at.p * 2 + 1}</span><span>${at.p * 2 + 2 <= n.cols ? at.p * 2 + 2 : ''}</span>` : `${at.p + 1} of ${n.n}`;
+    const foot = m => {
+      const style = Settings.v.footer || 'page', left = m - 1 - at.p;
+      if (style === 'off') return '';
+      if (style === 'left') return left ? `${left} ${left === 1 ? 'page' : 'pages'} left in chapter` : 'Last page of chapter';
+      if (style === 'time') return `${fmtMins(book.chapterWordsLeft(at.ci, at.p / m))} left in chapter`;
+      return folio({ n: m, cols: colCounts.get(at.ci) || m * 2 });
+    };
     const n = pageCounts.get(at.ci);
-    layer.folio.innerHTML = n ? folio({ n, cols: colCounts.get(at.ci) || n * 2 }) : '';
-    if (!n) pages(at.ci).then(m => { if (layer.loc === at) layer.folio.innerHTML = folio({ n: m, cols: colCounts.get(at.ci) || m * 2 }); });
+    layer.folio.innerHTML = n ? foot(n) : '';
+    if (!n) pages(at.ci).then(m => { if (layer.loc === at) layer.folio.innerHTML = foot(m); });
+  }
+  // Pages left in the chapter are exact; for the whole book they are estimated
+  // from how many words fit on a page of this chapter at the current text size.
+  function pagesLine(fr) {
+    const time = `${fmtMins(book.wordsLeft(loc.ci, fr))} left in book`;
+    const n = pageCounts.get(loc.ci);
+    if (Settings.v.mode === 'scroll' || !n) return time;
+    const per = spread ? 2 : 1, cols = spread ? (colCounts.get(loc.ci) || n * 2) : n;
+    const here = Math.max(0, cols - (loc.p + 1) * per);
+    // A title page or other short chapter says nothing about how full a page is,
+    // so there the figure comes from the page's size and the type size instead.
+    const fit = (cw * H) / (Settings.v.size ** 2 * Settings.v.lh * 0.48) / 5.7;
+    const words = cols >= 4 ? book.chapterWordsLeft(loc.ci, 0) / cols : Math.max(60, fit);
+    const all = Math.max(here, Math.round(book.wordsLeft(loc.ci, fr) / words));
+    const s = k => k === 1 ? 'page' : 'pages';
+    return `${here} ${s(here)} left in chapter · about ${all} ${s(all)} left in book · ${time}`;
   }
   const colCounts = new Map();
 
@@ -381,6 +404,7 @@ const Reader = (() => {
     el.chap.textContent = book.chapterTitle(loc.ci);
     el.left.textContent = `${fmtMins(book.chapterWordsLeft(loc.ci, fr))} left in chapter`;
     el.pct.textContent = `${Math.round(gf * 100)}%`;
+    el.pagesLeft.textContent = pagesLine(fr);
     el.ring.style.setProperty('--p', gf);
   }
   function showChrome() { el.reader.classList.add('chrome'); }
@@ -536,6 +560,67 @@ const Reader = (() => {
     openPanel(el.contents);
     requestAnimationFrame(() => { const c = el.toc.querySelector('.cur'); c && c.scrollIntoView({ block: 'center' }); });
   }
+  // ---------------- search in the book ----------------
+  let findRun = 0, findT = 0;
+  function clearFind() { findRun++; $('#find-q').value = ''; $('#find-list').textContent = ''; $('#find-n').textContent = ''; try { CSS.highlights && CSS.highlights.delete('lit-find'); } catch {} }
+  async function findInBook(q) {
+    const run = ++findRun, list = $('#find-list'), count = $('#find-n'), want = q.trim().toLowerCase();
+    list.textContent = '';
+    if (book.fixedLayout) { count.textContent = 'Search isn’t available for this kind of book.'; return; }
+    if (want.length < 2) { count.textContent = ''; return; }
+    count.textContent = 'Searching…';
+    let found = 0;
+    for (let ci = 0; ci < book.spine.length && found < 100; ci++) {
+      const text = (await getChapter(ci)).root.textContent, low = text.toLowerCase();
+      if (run !== findRun) return;
+      for (let at = low.indexOf(want); at >= 0 && found < 100; at = low.indexOf(want, at + want.length)) {
+        found++;
+        const b = document.createElement('button'); b.className = 'find-i'; b.style.setProperty('--k', found - 1);
+        const small = document.createElement('small'); small.textContent = book.chapterTitle(ci);
+        const line = document.createElement('p'), mark = document.createElement('mark');
+        mark.textContent = text.slice(at, at + want.length);
+        line.append((at > 40 ? '…' : '') + text.slice(Math.max(0, at - 40), at), mark, text.slice(at + want.length, at + want.length + 60) + '…');
+        b.append(small, line);
+        b.onclick = () => showFound(ci, at, want.length, at / Math.max(1, text.length));
+        list.append(b);
+      }
+    }
+    count.textContent = !found ? 'No matches in this book.' : found >= 100 ? 'First 100 matches' : `${found} ${found === 1 ? 'match' : 'matches'}`;
+  }
+  function rangeAt(root, start, len) {
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), r = document.createRange();
+    let pos = 0, node, begun = false;
+    while ((node = walk.nextNode())) {
+      const end = pos + node.length;
+      if (!begun && start < end) { r.setStart(node, start - pos); begun = true; }
+      if (begun && start + len <= end) { r.setEnd(node, start + len - pos); return r; }
+      pos = end;
+    }
+    return null;
+  }
+  function showFound(ci, at, len, frac) {
+    closeOverlays(); hideChrome();
+    jump(ci, frac, layer => {
+      const r = rangeAt(layer.flow, at, len);
+      if (!r) return null;
+      try { CSS.highlights.set('lit-find', new Highlight(r)); } catch {}
+      return pageOfNode(layer, r);
+    });
+  }
+  function applyComfort() {
+    $('#r-dim').style.opacity = Settings.v.dim || 0;
+    $('#r-warm').style.opacity = Settings.v.warm || 0;
+    keepAwake();
+  }
+  let lock = null;
+  async function keepAwake() {
+    const want = !!book && Settings.v.awake !== false && !el.reader.hidden;
+    try {
+      if (want && !lock && document.visibilityState === 'visible') { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); }
+      else if (!want && lock) { const l = lock; lock = null; await l.release(); }
+    } catch {}
+  }
+
   function setTab(tab) {
     for (const b of $$('.tab', el.contents)) b.classList.toggle('on', b.dataset.tab === tab);
     el.contents.dataset.tab = tab;
@@ -544,10 +629,16 @@ const Reader = (() => {
   function renderHighlights() {
     if (!highlights.length) { el.hls.innerHTML = '<p class="empty">Select text while reading, then pick a colour to highlight it.</p>'; return; }
     el.hls.innerHTML = highlights.slice().sort((a, b) => a.ci - b.ci || a.start - b.start).map(h =>
-      `<div class="hl-i" data-id="${h.id}"><i class="dot c-${h.color}"></i><div><small>${esc(book.chapterTitle(h.ci))}</small><p>${esc(h.text.slice(0, 220))}</p></div><button class="ib sm del" aria-label="Delete highlight">${icon('trash')}</button></div>`).join('');
+      `<div class="hl-i" data-id="${h.id}"><i class="dot c-${h.color}"></i><div><small>${esc(book.chapterTitle(h.ci))}</small><p>${esc(h.text.slice(0, 220))}</p><p class="hl-note">${esc(h.note || '')}</p><button class="hl-add">${h.note ? 'Edit note' : 'Add note'}</button></div><button class="ib sm del" aria-label="Delete highlight">${icon('trash')}</button></div>`).join('');
     el.hls.onclick = e => {
       const row = e.target.closest('.hl-i'); if (!row) return;
       const h = highlights.find(x => x.id === row.dataset.id);
+      if (e.target.closest('textarea')) return;
+      if (e.target.closest('.hl-add')) {
+        const box = document.createElement('textarea'); box.className = 'hl-edit'; box.rows = 3; box.value = h.note || ''; box.setAttribute('aria-label', 'Note');
+        box.onblur = () => { h.note = box.value.trim(); Store.set('hl.' + entry.id, highlights); renderHighlights(); };
+        e.target.closest('.hl-add').replaceWith(box); box.focus(); return;
+      }
       if (e.target.closest('.del')) { removeHighlight(h.id); row.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(40px)' }], { duration: 220 }).onfinish = renderHighlights; return; }
       closeOverlays();
       jump(h.ci, 0, layer => { const m = layer.flow.querySelector(`mark[data-id="${h.id}"]`); return m ? pageOfNode(layer, m) : null; });
@@ -564,6 +655,7 @@ const Reader = (() => {
     let any = false;
     for (const p of [el.contents, el.sheet]) if (p.classList.contains('on')) { p.classList.remove('on'); any = true; }
     el.scrim.classList.remove('on');
+    if ($('#define').classList.contains('on')) { closeDefine(); any = true; }
     if (el.pop.classList.contains('on')) { closePop(); any = true; }
     return any;
   }
@@ -591,7 +683,11 @@ const Reader = (() => {
         <label class="tg"><input type="checkbox" id="tJust" ${v.justify ? 'checked' : ''}><span></span>Justify</label>
         <label class="tg"><input type="checkbox" id="tHyph" ${v.hyphens ? 'checked' : ''}><span></span>Hyphenate</label>
       </div>
-      <div class="row toggles"><label class="tg"><input type="checkbox" id="tSpread" ${v.spread !== false ? 'checked' : ''}><span></span>Two pages in landscape</label></div>`;
+      <div class="row toggles"><label class="tg"><input type="checkbox" id="tSpread" ${v.spread !== false ? 'checked' : ''}><span></span>Two pages in landscape</label></div>
+      <div class="row"><label>Page foot</label><div class="seg" id="segFoot"><i class="ind"></i>${[['page', 'Page'], ['left', 'Pages left'], ['time', 'Time left'], ['off', 'None']].map(([x, n]) => `<button data-foot="${x}" class="${(v.footer || 'page') === x ? 'on' : ''}">${n}</button>`).join('')}</div></div>
+      <div class="row"><label>Brightness</label><input type="range" id="bright" min="0.3" max="1" step="0.05" value="${1 - (v.dim || 0)}" aria-label="Brightness"></div>
+      <div class="row"><label>Warmth</label><input type="range" id="warm" min="0" max="0.4" step="0.02" value="${v.warm || 0}" aria-label="Warm light"></div>
+      <div class="row toggles"><label class="tg"><input type="checkbox" id="tAwake" ${v.awake !== false ? 'checked' : ''}><span></span>Keep screen on</label></div>`;
     requestAnimationFrame(() => $$('.seg', el.sheetBody).forEach(moveIndicator));
   }
   function bindSettings() {
@@ -608,6 +704,7 @@ const Reader = (() => {
         if (d.font) v.font = d.font;
         if (d.lh) v.lh = +d.lh;
         if (d.margin) v.margin = d.margin;
+        if (d.foot) v.footer = d.foot;
         if (d.mode) { v.mode = d.mode; Settings.save(); relayout(false); demoTurn(); return; }
         Settings.save(); relay();
       }
@@ -616,11 +713,14 @@ const Reader = (() => {
       const v = Settings.v;
       if (e.target.id === 'fsz') { v.size = +e.target.value; Settings.save(); relay(); }
       if (e.target.id === 'spd') { v.speed = +e.target.value; Settings.save(); applyType(); }
+      if (e.target.id === 'warm') { v.warm = +e.target.value; Settings.save(); applyComfort(); }
+      if (e.target.id === 'bright') { v.dim = Math.round((1 - e.target.value) * 100) / 100; Settings.save(); applyComfort(); }
     });
     el.sheet.addEventListener('change', e => {
       const v = Settings.v, id = e.target.id;
       if (id === 'tJust') { v.justify = e.target.checked; relay(); }
       if (id === 'tHyph') { v.hyphens = e.target.checked; relay(); }
+      if (id === 'tAwake') { v.awake = e.target.checked; keepAwake(); }
       if (id === 'tSpread') { v.spread = e.target.checked; relay(); }
       Settings.save();
     });
@@ -734,6 +834,40 @@ const Reader = (() => {
     el.pop.classList.add('on');
     placePop(m.getBoundingClientRect());
   }
+  // ---------------- dictionary (Wiktionary) ----------------
+  let defRun = 0;
+  function closeDefine() { defRun++; $('#define').classList.remove('on'); }
+  async function define(text) {
+    const word = (text.trim().split(/\s+/)[0] || '').replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '');
+    if (!word) return;
+    const run = ++defRun, box = $('#define');
+    const line = (tag, t) => { const n = document.createElement(tag); n.textContent = t; box.append(n); return n; };
+    const head = () => { box.textContent = ''; const x = line('button', 'Close'); x.className = 'btn'; x.onclick = closeDefine; line('h3', word); };
+    head(); line('p', 'Looking it up…'); box.classList.add('on');
+    const tries = [...new Set([word, word.toLowerCase()])];
+    for (const w of tries) {
+      try {
+        const data = JSON.parse(await Net.fetchText(`https://en.wiktionary.org/api/rest_v1/page/definition/${encodeURIComponent(w)}`));
+        if (run !== defRun) return;
+        head();
+        const langs = data.en || Object.values(data)[0] || [];
+        for (const part of langs.slice(0, 3)) {
+          line('small', part.partOfSpeech || '');
+          const ol = line('ol', '');
+          for (const d of part.definitions || []) {
+            const t = new DOMParser().parseFromString(d.definition || '', 'text/html').body.textContent.trim();
+            if (t) { const li = document.createElement('li'); li.textContent = t; ol.append(li); }
+            if (ol.children.length === 3) break;
+          }
+        }
+        line('p', 'From Wiktionary').className = 'src';
+        return;
+      } catch {}
+    }
+    if (run !== defRun) return;
+    head(); line('p', navigator.onLine === false ? 'You’re offline. Connect to look words up.' : 'No definition found.');
+  }
+
   function closePop() { el.pop.classList.remove('on'); }
   function bindPop() {
     el.pop.addEventListener('pointerdown', e => e.preventDefault()); // keep the selection alive
@@ -741,6 +875,10 @@ const Reader = (() => {
       const b = e.target.closest('button'); if (!b) return;
       const id = el.pop.dataset.id;
       if (b.dataset.color) { id ? recolor(id, b.dataset.color) : addHighlight(b.dataset.color); return; }
+      if (b.dataset.act === 'define') {
+        const text = id ? highlights.find(h => h.id === id)?.text : getSelection().toString();
+        closePop(); getSelection().removeAllRanges(); define(text || ''); return;
+      }
       if (b.dataset.act === 'copy') {
         const text = id ? highlights.find(h => h.id === id)?.text : getSelection().toString();
         try { await navigator.clipboard.writeText(text || ''); toast('Copied'); } catch { toast('Copy is not available here'); }
@@ -861,7 +999,7 @@ const Reader = (() => {
     Object.assign(el, {
       reader: $('#reader'), stage: $('#stage'), book: $('#book'), scroller: $('#scroller'),
       fill: $('#r-fill'), thumb: $('#r-thumb'), track: $('#r-track'), ticks: $('#r-ticks'), bubble: $('#r-bubble'), scrub: $('#r-scrub'),
-      chap: $('#r-chap'), left: $('#r-left'), pct: $('#r-pct'), ring: $('#r-ring'), title: $('#r-title'),
+      chap: $('#r-chap'), left: $('#r-left'), pagesLeft: $('#r-pages'), pct: $('#r-pct'), ring: $('#r-ring'), title: $('#r-title'),
       contents: $('#contents'), toc: $('#toc'), hls: $('#hls'), sheet: $('#sheet'), sheetBody: $('#sheet-body'),
       scrim: $('#scrim'), pop: $('#hlpop'), tts: $('#tts'),
       ribbon: $('#ribbon'), markBtn: $('#r-mark'), mticks: $('#r-mticks'), bms: $('#bms'), backpill: $('#backpill'),
@@ -889,6 +1027,9 @@ const Reader = (() => {
     el.backpill.onclick = () => goBack();
     Bookmarks.onChange(id => { if (book && entry && id === entry.id) { paintRibbon(false); paintMarkTicks(); } });
     $('#r-toc').onclick = () => openContents('toc');
+    $('#r-find').onclick = () => { openContents('find'); setTimeout(() => $('#find-q').focus(), 250); };
+    $('#find-q').addEventListener('input', e => { clearTimeout(findT); findT = setTimeout(() => findInBook(e.target.value), 300); });
+    document.addEventListener('visibilitychange', keepAwake);
     $('#r-set').onclick = () => { buildSettings(); openPanel(el.sheet); requestAnimationFrame(() => $$('.seg', el.sheet).forEach(moveIndicator)); };
     $('#r-tts').onclick = () => TTS.on ? TTS.stop() : TTS.start();
     $$('.tab', el.contents).forEach(b => b.onclick = () => setTab(b.dataset.tab));
@@ -911,7 +1052,7 @@ const Reader = (() => {
     for (const k in L) { L[k].ci = -1; L[k].loc = null; L[k].flow.replaceChildren(); }
     drawTicks();
     layoutToken++; pageCounts.clear(); colCounts.clear();
-    applyType(); computeSize();
+    applyType(); computeSize(); clearFind(); applyComfort();
     await document.fonts.ready;
     if (Settings.v.mode === 'scroll') await enterScroll(loc.frac || 0);
     else { leaveScroll(); const n = await pages(loc.ci); loc.p = clamp(Math.round((loc.frac || 0) * n), 0, n - 1); await render(); }
@@ -927,7 +1068,7 @@ const Reader = (() => {
     const b = book, ent = entry;
     document.body.classList.remove('reading');
     if (onClose) await onClose(ent, globalFrac());
-    el.reader.hidden = true;
+    el.reader.hidden = true; keepAwake();
     for (const k in L) { L[k].flow.replaceChildren(); L[k].ci = -1; }
     leaveScroll();
     b.destroy(); book = null; entry = null;

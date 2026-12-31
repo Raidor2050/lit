@@ -197,6 +197,38 @@ const Catalog = (() => {
     if (page > 1) u.searchParams.set('start_index', (page - 1) * PAGE + 1);
     return u.href;
   }
+  // ---------- Wikisource: a second free library, shown under search results ----------
+  async function wikisource(q) {
+    const lang = state.lang || 'en';
+    const u = `https://${lang}.wikisource.org/w/api.php?action=query&list=search&srnamespace=0&srlimit=20&format=json&origin=*&srsearch=${encodeURIComponent('intitle:' + q)}`;
+    const data = JSON.parse(await queued(() => Net.fetchText(u)));
+    return (data.query?.search || []).filter(r => !r.title.includes('/') && r.wordcount > 300).slice(0, 12).map(r => {
+      // a stable negative id keeps these apart from Gutenberg's numbers across sessions
+      const id = -(hashStr(lang + ':' + r.title) + 1);
+      if (!books.has(id)) books.set(id, {
+        id, title: r.title, short: r.title, authors: [], author: 'Wikisource', subjects: [], langs: [lang], downloads: 0, full: true, hue: hashHue(r.title), cover: null,
+        summary: `About ${Math.max(1, Math.round(r.wordcount / 230))} minutes of reading, from Wikisource.`,
+        web: `https://${lang}.wikisource.org/wiki/${encodeURIComponent(r.title.replace(/ /g, '_'))}`,
+        file: `https://ws-export.wmcloud.org/?format=epub&lang=${lang}&page=${encodeURIComponent(r.title)}`,
+      });
+      return books.get(id);
+    });
+  }
+  const hashStr = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) | 0; return Math.abs(h); };
+  async function alsoWikisource(q, token) {
+    try {
+      const found = await wikisource(q);
+      const list = token === state.token && $('.cat-list', root);
+      if (!list || !found.length) return;
+      list.querySelector('.cat-ws')?.remove();
+      list.insertAdjacentHTML('beforeend', `<div class="cat-ws"><div class="cat-lh"><h3>Also on Wikisource</h3></div><div class="cat-grid">${found.map(cardHTML).join('')}</div></div>`);
+      stagger($$('.cat-ws .cat-card', list));
+    } catch (err) { console.warn('Wikisource', err); }
+  }
+
+  const MORE = [['Standard Ebooks', 'https://standardebooks.org/ebooks'], ['Internet Archive', 'https://archive.org/details/texts'], ['Open Library', 'https://openlibrary.org'], ['Wikisource', 'https://wikisource.org']];
+  const moreHTML = () => `<aside class="cat-more-libs"><h3>More free libraries</h3><p>Download an EPUB there, then add it with “Add your own books”.</p><div>${MORE.map(([n, u]) => `<a class="btn" href="${u}" target="_blank" rel="noopener noreferrer" data-ext>${esc(n)}</a>`).join('')}</div></aside>`;
+
   function load(params, page = 1) {
     if (params.short) return Promise.resolve({ more: false, books: SHORT.map(([id, title, author]) => makeBook(id, title, [author], 'en')) });
     const lang = state.lang;
@@ -243,7 +275,7 @@ const Catalog = (() => {
         <header class="cat-head">
           <div class="cat-titles">
             <h2 class="cat-h">Discover</h2>
-            <p class="cat-src">Books from <a href="${SITE}" target="_blank" rel="noopener noreferrer" data-ext>Project Gutenberg</a>, free in the public domain</p>
+            <p class="cat-src">Books from <a href="${SITE}" target="_blank" rel="noopener noreferrer" data-ext>Project Gutenberg</a> and Wikisource, free in the public domain</p>
           </div>
           <div class="cat-tools">
             <label class="cat-search">${ic('search')}<input type="search" placeholder="Search books" aria-label="Search Project Gutenberg" enterkeyhint="search" autocomplete="off" spellcheck="false"><button class="cat-clear" type="button" aria-label="Clear search">${ic('close')}</button></label>
@@ -259,7 +291,7 @@ const Catalog = (() => {
   function showRows(animate) {
     state.list = null;
     const body = $('.cat-body', root);
-    body.innerHTML = rows().map(rowHTML).join('');
+    body.innerHTML = rows().map(rowHTML).join('') + moreHTML();
     if (animate) enter(body);
     io && io.disconnect();
     if (state.blocked) { $$('.cat-row', body).forEach(ghostRow); return; }
@@ -316,6 +348,7 @@ const Catalog = (() => {
       $('.cat-lh h3', body).textContent = title;
       enter(body);
     }
+    if (!more && params.search && !state.blocked) alsoWikisource(params.search, token);
     const L = state.list, grid = $('.cat-grid', body), foot = $('.cat-foot', body);
     if (state.blocked) { grid.innerHTML = skeletons(12, true); grid.classList.add('cat-off'); return; }
     if (more) foot.innerHTML = '<span class="cat-spin" aria-label="Loading"></span>';
@@ -456,7 +489,9 @@ const Catalog = (() => {
     $('#cat-s-title', S.el).textContent = b.title;
     paintInfo(b);
     if (!b.full) detail(id).then(() => { if (S.id === id && !S.el.hidden) paintInfo(b); }).catch(() => {});
-    $('.cat-web', S.el).href = `${SITE}/ebooks/${b.id}`;
+    const web = $('.cat-web', S.el);
+    web.href = b.web || `${SITE}/ebooks/${b.id}`;
+    web.lastChild.textContent = b.web ? 'Read online at Wikisource' : 'Read online at Project Gutenberg';
     paintBtn(false);
     S.el.classList.toggle('cat-calm', calm());
     S.el.hidden = false; S.el.scrollTop = 0; S.el.style.transform = '';
@@ -577,7 +612,8 @@ const Catalog = (() => {
       const progress = (p, got) => { d.p = p; d.got = got; repaint(); };
       let buf;
       // not every book has the illustrated EPUB 3; fall back to the plainer files
-      for (const kind of ['epub3.images', 'epub.images', 'epub.noimages']) {
+      if (b.file) buf = await Net.fetchBytes(b.file, progress);
+      else for (const kind of ['epub3.images', 'epub.images', 'epub.noimages']) {
         try { buf = await Net.fetchBytes(`${SITE}/ebooks/${id}.${kind}`, progress); break; }
         catch (e) { if (e.status !== 404 || kind === 'epub.noimages') throw e; }
       }

@@ -554,3 +554,47 @@ html.calm .boot{display:none}
   .lib-bar .seg button{flex:1}
   .lib-bar .goal{justify-content:center}
 }
+
+/* reading options: what is left, and labelled actions under the slider */
+.r-bottom{background:var(--page)}
+@media (max-width:599px){#segFoot{flex-basis:100%}}
+.r-pages{margin:8px 0 6px;font-size:12.5px;color:var(--soft);text-align:center}
+.r-tools{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-width:520px;margin:0 auto}
+.r-tools button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px;border-radius:14px;color:var(--ink);transition:transform .25s var(--spring),background .2s}
+.r-tools button:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.r-tools button:active{transform:scale(.9)}
+.r-tools span{display:grid;place-items:center}
+.r-tools svg{width:22px;height:22px}
+.r-tools small{font:600 11px/1 var(--ui)}
+#reader.chrome .tts{bottom:calc(196px + var(--sab))}
+@media (orientation:landscape) and (max-height:520px){.r-tools small,.r-pages{display:none}.r-tools button{padding:4px}}
+#r-dim{position:absolute;inset:0;z-index:19;background:#000;opacity:0;pointer-events:none}
+.drawer[data-tab=find] :is(.toc,.bms,.hls),.drawer:not([data-tab=find]) .find{display:none}
+.find{display:flex;flex-direction:column;gap:8px;min-height:0;flex:1;overflow-y:auto}
+.find input{flex:none;height:44px;border-radius:22px;border:1px solid var(--line);background:transparent;color:inherit;padding:0 18px;font:15px var(--ui)}
+.find-n{font-size:12.5px;color:var(--soft)}
+.find-i{display:block;width:100%;text-align:left;padding:10px 12px;border-radius:14px}
+.find-i:hover{background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.find-i small{font-size:11.5px;color:var(--soft)}
+.find-i p{font-size:14px;margin:2px 0 0}
+.find-i mark{background:color-mix(in srgb,var(--accent) 45%,transparent);color:inherit;border-radius:3px}
+::highlight(lit-find){background:color-mix(in srgb,var(--accent) 45%,transparent)}
+
+/* free libraries, dictionary, warm light, notes */
+.cat-ws{margin-top:28px}
+.cat-more-libs{margin:28px 16px 8px;padding:18px;border-radius:20px;border:1px solid var(--stroke)}
+.cat-more-libs p{margin:4px 0 12px;font-size:13.5px;color:var(--tx-faint)}
+.cat-more-libs div{display:flex;flex-wrap:wrap;gap:8px}
+#r-warm{position:absolute;inset:0;z-index:19;background:#ff8a1e;mix-blend-mode:multiply;opacity:0;pointer-events:none}
+.define{position:absolute;z-index:40;left:12px;right:12px;bottom:calc(12px + var(--sab));max-width:520px;max-height:55%;margin:0 auto;overflow:auto;padding:16px 18px;border-radius:22px;background:var(--page);color:var(--ink);border:1px solid var(--line);box-shadow:0 20px 50px -20px rgba(0,0,0,.5);transform:translateY(24px);opacity:0;visibility:hidden;transition:transform .35s var(--spring),opacity .2s,visibility 0s .35s}
+.define.on{transform:none;opacity:1;visibility:visible;transition:transform .45s var(--spring),opacity .2s}
+.define .btn{float:right}
+.define h3{font-size:22px;margin:0 0 8px}
+.define small{font-weight:700;color:var(--soft)}
+.define ol{margin:4px 0 10px;padding-left:20px;font-size:14.5px;line-height:1.45}
+.define .src{font-size:12px;color:var(--soft)}
+.hl-note{font-style:italic;color:var(--soft)}
+.hl-note:empty{display:none}
+.hl-add{font:600 12.5px var(--ui);color:var(--soft);padding:6px 0}
+.hl-edit{width:100%;margin-top:6px;padding:10px;border-radius:12px;border:1px solid var(--line);background:transparent;color:inherit;font:14px var(--ui)}
+.drawer.on .find-i{animation:rise .4s var(--out) backwards;animation-delay:calc(min(var(--k,0),10) * 24ms)}
