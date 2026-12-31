@@ -115,7 +115,8 @@
 
     setMode(m) {
       if (m === this.mode) return;
-      cancelAnimationFrame(this.anim); this.turn = null;
+      // the cancelled animation will never report back, so free the book here
+      cancelAnimationFrame(this.anim); this.turn = null; this.busy = false;
       this.mode = m;
       this.el.dataset.mode = m;
       const scroll = m === 'scroll';
@@ -255,9 +256,10 @@
       const { W, H } = this;
       this.start(1, H);
       this.busy = true;
+      const mine = this.turn;
       this.animateTo({ x: W * .72, y: H * .86 }, 700, 0, () => {
         setTimeout(() => {
-          if (!this.turn) { this.busy = false; return; }
+          if (this.turn !== mine) return;   // the reader has moved on
           this.animateTo({ x: W - .01, y: H }, 600, 0, () => { this.turn = null; this.busy = false; this.render(); }, easeInOut);
         }, 260);
       }, easeInOut);
