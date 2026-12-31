@@ -8,12 +8,15 @@
 <meta name="theme-color" content="#0F0E13">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<script src="js/early.js"></script>
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/catalog.css">
 <link rel="stylesheet" href="css/insights.css">
 <link rel="stylesheet" href="css/quiz.css">
 <link rel="stylesheet" href="css/motion.css">
+<link rel="stylesheet" href="css/extras.css">
+<link rel="stylesheet" href="css/ink.css">
 </head>
 <body>
 <div class="boot" id="boot" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="212 150 600 680" class="boot-candle" aria-hidden="true"><defs>
@@ -35,7 +38,7 @@
 <path d="M512 196 C556 268 594 330 574 384 C560 420 536 438 512 438 C488 438 464 420 450 384 C430 330 468 268 512 196 Z" fill="url(#lc-flame)"/>
 <path d="M512 292 C536 338 548 370 538 398 C530 418 521 426 512 426 C503 426 494 418 486 398 C476 370 488 338 512 292 Z" fill="#FFF6DC"/>
 <ellipse cx="512" cy="430" rx="18" ry="8" fill="#9DB2FF" opacity=".55"/>
-</g></svg><b class="boot-word">Lit</b></div>
+</g></svg><b class="boot-word">Lit</b><svg xmlns="http://www.w3.org/2000/svg" viewBox="20 20 232 160" class="boot-ink" aria-hidden="true"><path pathLength="1" style="--d:.08s" d="M92 42C74 34 66 52 72 72C80 98 70 132 50 152C40 162 30 150 42 143C60 134 90 156 128 146"/><path pathLength="1" style="--d:.4s" d="M156 92C152 112 142 136 146 148C150 160 166 152 176 138"/><path pathLength="1" style="--d:.55s" d="M206 46C202 80 188 126 194 144C200 160 220 150 234 130"/><path pathLength="1" style="--d:.8s" d="M180 86C194 82 214 80 234 82"/><path class="dot" d="M160 52C167 62 171 68 168 74C166 79 163 80 160 80C157 80 154 79 152 74C149 68 153 62 160 52Z"/></svg></div>
 
 <div id="app">
   <main class="screens">
@@ -88,37 +91,46 @@
   <div class="stage" id="stage">
     <div class="book" id="book">
       <div class="cast"><div class="cast-band"></div></div>
-      <div class="flap-outer"><div class="flap-wrap"><div class="flap-shade"></div></div></div>
+      <div class="flap-outer" aria-hidden="true"><div class="flap-wrap"><div class="flap-shade"></div></div></div>
       <div class="ribbon" id="ribbon" aria-hidden="true"><i></i></div>
     </div>
     <div class="scroller" id="scroller" hidden></div>
   </div>
+  <button class="r-menu" id="r-menu" aria-label="Reading menu"><span data-icon="list"></span></button>
+  <p class="sr-only" id="live" aria-live="polite"></p>
 
   <header class="r-top">
-    <button class="ib" id="r-back" data-icon="back" aria-label="Back to library"></button>
-    <div class="r-title" id="r-title"></div>
-    <button class="ib" id="r-mark" data-icon="ribbon" aria-label="Bookmark this page"></button>
+    <div class="r-head">
+      <button class="ib" id="r-back" data-icon="back" aria-label="Back to library"></button>
+      <div class="r-title" id="r-title"></div>
+      <button class="ib" id="r-fav" aria-label="Add to favourites"></button>
+    </div>
   </header>
 
   <footer class="r-bottom">
-    <div class="r-info"><span id="r-chap"></span><span id="r-left"></span></div>
-    <div class="r-scrub" id="r-scrub">
-      <div class="track" id="r-track"><div class="ticks" id="r-ticks"></div><div class="mticks" id="r-mticks"></div><div class="fill" id="r-fill"></div><div class="thumb" id="r-thumb"></div><div class="bubble" id="r-bubble"></div></div>
-      <div class="pring" id="r-ring"><span id="r-pct">0%</span></div>
+    <div class="r-progress">
+      <div class="r-info"><span id="r-chap"></span><span id="r-left"></span></div>
+      <div class="r-scrub" id="r-scrub">
+        <div class="track" id="r-track" role="slider" tabindex="0" aria-label="Place in the book" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="ticks" id="r-ticks"></div><div class="mticks" id="r-mticks"></div><div class="fill" id="r-fill"></div><div class="thumb" id="r-thumb"></div><div class="bubble" id="r-bubble"></div></div>
+        <div class="pring" id="r-ring"><span id="r-pct">0%</span></div>
+      </div>
+      <p class="r-pages" id="r-pages"></p>
     </div>
-    <p class="r-pages" id="r-pages"></p>
-    <nav class="r-tools" aria-label="Reading options">
-      <button id="r-toc" aria-label="Contents, bookmarks and highlights"><span data-icon="list"></span><small>Contents</small></button>
-      <button id="r-find" aria-label="Search in this book"><span data-icon="search"></span><small>Search</small></button>
-      <button id="r-set" aria-label="Reading settings"><span data-icon="type"></span><small>Appearance</small></button>
-      <button id="r-tts" aria-label="Read aloud"><span data-icon="speak"></span><small>Listen</small></button>
+    <nav class="r-dock" aria-label="Reading options">
+      <button id="r-toc" style="--d:3" aria-label="Contents, bookmarks and notes" title="Contents"><span data-icon="list"></span></button>
+      <button id="r-find" style="--d:2" aria-label="Search in this book" title="Search"><span data-icon="search"></span></button>
+      <button id="r-note" style="--d:1" aria-label="Add a sticky note" title="Sticky note"><span data-icon="note"></span></button>
+      <button id="r-mark" class="r-mark" style="--d:0" aria-label="Bookmark this page" title="Bookmark"><span data-icon="ribbon"></span></button>
+      <button id="r-zoom" style="--d:1" aria-label="Zoom" title="Zoom"><span data-icon="zoom"></span></button>
+      <button id="r-set" style="--d:2" aria-label="Reading settings" title="Appearance"><span data-icon="type"></span></button>
+      <button id="r-tts" style="--d:3" aria-label="Read aloud" title="Listen"><span data-icon="speak"></span></button>
     </nav>
   </footer>
 
   <button class="backpill" id="backpill" hidden></button>
 
   <aside class="drawer" id="contents" data-tab="toc" aria-label="Contents">
-    <div class="tabs"><i class="ind"></i><button class="tab on" data-tab="toc">Contents</button><button class="tab" data-tab="bm">Bookmarks</button><button class="tab" data-tab="hl">Highlights</button><button class="tab" data-tab="find">Search</button></div>
+    <div class="tabs"><i class="ind"></i><button class="tab on" data-tab="toc">Contents</button><button class="tab" data-tab="bm">Bookmarks</button><button class="tab" data-tab="hl">Notes</button><button class="tab" data-tab="find">Search</button></div>
     <div class="toc" id="toc"></div>
     <div class="bms" id="bms"></div>
     <div class="hls" id="hls"></div>
@@ -136,6 +148,7 @@
     <button data-color="sky" class="c-sky" aria-label="Blue highlight"></button>
     <button data-color="rose" class="c-rose" aria-label="Pink highlight"></button>
     <span class="sep"></span>
+    <button data-act="note" class="ib sm" data-icon="note" aria-label="Sticky note on this"></button>
     <button data-act="speak" class="ib sm" data-icon="speak" aria-label="Read selection aloud"></button>
     <button data-act="define" class="ib sm" data-icon="search" aria-label="Look up in the dictionary"></button>
     <button data-act="copy" class="ib sm" data-icon="copy" aria-label="Copy"></button>
@@ -177,6 +190,31 @@
 <div class="dropzone" id="dropzone"><div><b>Drop to add to your shelf</b><small>EPUB, PDF, MOBI, AZW3, FB2, CBZ and TXT</small></div></div>
 <div class="toast" id="toast" role="status"><span class="t-msg"></span><button class="t-act" hidden></button></div>
 <input type="file" id="file" multiple hidden>
+<input type="file" id="folder" webkitdirectory multiple hidden>
+<div class="msheet" id="addsheet" role="dialog" aria-modal="true" aria-labelledby="add-h" hidden>
+  <div class="grab"><i></i></div>
+  <h2 id="add-h">Add books</h2>
+  <div class="add-ways">
+    <button class="btn primary" id="add-files">Files on this device</button>
+    <button class="btn" id="add-folder">A whole folder</button>
+  </div>
+  <p class="add-note" id="add-hint"></p>
+  <div id="add-drive">
+    <label class="fld"><span>Google Drive links: files or folders</span><textarea id="add-link" rows="3" placeholder="Paste one or more links" autocomplete="off" spellcheck="false"></textarea></label>
+    <button class="btn" id="add-go">Import from Drive</button>
+    <p class="add-note">Links work when sharing is set to “Anyone with the link”.</p>
+    <p class="add-msg" id="add-msg" role="status"></p>
+  </div>
+  <p class="add-note" id="add-web" hidden>Google Drive links work in the Lit app for Windows and Android.</p>
+</div>
+<div class="msheet" id="importsheet" role="dialog" aria-modal="true" aria-labelledby="imp-h" hidden>
+  <div class="grab"><i></i></div>
+  <h2 id="imp-h" role="status">Adding books</h2>
+  <p class="add-note" id="imp-sub"></p>
+  <div class="imp-track"><i id="imp-bar"></i></div>
+  <ul class="imp-list" id="imp-list"></ul>
+  <div class="add-ways"><button class="btn" id="imp-stop">Stop</button><button class="btn primary" id="imp-hide">Close</button></div>
+</div>
 
 <script src="js/store.js"></script>
 <script src="js/util.js"></script>
@@ -186,13 +224,19 @@
 <script src="js/turn.js"></script>
 <script src="js/updates.js"></script>
 <script src="js/bookmarks.js"></script>
+<script src="js/favourites.js"></script>
+<script src="js/notes.js"></script>
+<script src="js/zoom.js"></script>
+<script src="js/a11y.js"></script>
 <script src="js/reader.js"></script>
 <script src="js/library.js"></script>
+<script src="js/importer.js"></script>
 <script src="js/catalog.js"></script>
 <script src="js/insights-data.js"></script>
 <script src="js/insights.js"></script>
 <script src="js/quiz.js"></script>
 <script src="js/app.js"></script>
 <script src="js/delight.js"></script>
+<script src="js/ink.js"></script>
 </body>
 </html>

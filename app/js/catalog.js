@@ -29,9 +29,10 @@ const Net = (() => {
 
   // Streams the body so progress can be shown. onProgress(fraction or -1 when
   // the size is unknown, bytesSoFar, totalBytes).
-  async function fetchBytes(url, onProgress) {
+  async function fetchBytes(url, onProgress, onHead) {
     const { res, ac, t } = await request(url, 30000);
     clearTimeout(t);
+    if (onHead) onHead(res.headers);
     const total = +(res.headers?.get?.('content-length') || 0);
     const report = got => { try { onProgress && onProgress(total ? Math.min(1, got / total) : -1, got, total); } catch {} };
     if (!res.body || typeof res.body.getReader !== 'function') {

@@ -111,7 +111,7 @@ const Epub = (() => {
       if (tag === 'a') {
         const href = n.getAttribute('href') || '';
         if (/^(https?|mailto):/i.test(href)) { el.href = href; el.target = '_blank'; el.rel = 'noopener'; }
-        else if (href && !/^\s*(javascript|data|blob|vbscript):/i.test(href)) el.dataset.href = resolve(base, href);
+        else if (href && !/^\s*(javascript|data|blob|vbscript):/i.test(href)) { el.dataset.href = resolve(base, href); el.setAttribute('href', '#'); } // focusable, and never read as a page tap
       }
       dst.appendChild(el);
       copyInto(n, el, ci, base, asset, jobs);
@@ -144,7 +144,7 @@ const Epub = (() => {
     const starts = []; weights.reduce((acc, w, i) => (starts[i] = acc / total, acc + w), 0);
     const wpu = o.wordsPerUnit || 1 / 6.5;
 
-    const urlCache = new Map(), owned = new Set();
+    const urlCache = new Map(), owned = new Map(); // blob URL -> the path it came from
     const chapterCache = new Map(), pending = new Map();
     let dead = false;
 
@@ -156,7 +156,7 @@ const Epub = (() => {
           const r = await resource(path);
           if (!r || dead) return '';
           if (typeof r === 'string') return r;
-          const u = URL.createObjectURL(r); owned.add(u);
+          const u = URL.createObjectURL(r); owned.set(u, path);
           return u;
         } catch (e) { console.warn('Missing image', path, e); return ''; }
       })();
@@ -187,6 +187,18 @@ const Epub = (() => {
       return pending.get(ci);
     }
 
+    function trim(ci, keep = 5) {
+      if (!o.fixedLayout) return;
+      for (const [k, ch] of chapterCache) {
+        if (Math.abs(k - ci) <= keep) continue;
+        for (const img of ch.root.querySelectorAll('img')) {
+          const u = img.getAttribute('src'), path = owned.get(u);
+          if (path !== undefined) { URL.revokeObjectURL(u); owned.delete(u); urlCache.delete(path); }
+        }
+        chapterCache.delete(k);
+      }
+    }
+
     function flatToc(list = toc, depth = 0, out = []) {
       for (const t of list) { out.push({ ...t, depth }); flatToc(t.children, depth + 1, out); }
       return out;
@@ -205,7 +217,8 @@ const Epub = (() => {
     return {
       id, title, author, lang, dir, cover: o.cover || null, toc, spine, weights, starts,
       format: o.format || 'epub', fixedLayout: !!o.fixedLayout,
-      flatToc, chapter, chapterTitle, spineIndex,
+      flatToc, chapter, chapterTitle, spineIndex, trim,
+      hires: o.hires || null, // page-image books can redraw a page larger, for zooming
       progressOf: (ci, frac) => (starts[ci] || 0) + (weights[ci] / total) * frac,
       locate(fr) { // global fraction -> {ci, frac}
         fr = Math.min(Math.max(fr, 0), 0.99999);
@@ -221,7 +234,7 @@ const Epub = (() => {
       destroy() {
         if (dead) return;
         dead = true;
-        for (const u of owned) URL.revokeObjectURL(u);
+        for (const u of owned.keys()) URL.revokeObjectURL(u);
         owned.clear(); urlCache.clear(); chapterCache.clear();
         try { o.onDestroy && o.onDestroy(); } catch (e) { console.warn(e); }
       },

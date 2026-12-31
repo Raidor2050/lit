@@ -28,12 +28,15 @@ const Store = (() => {
       const req = fn(t.objectStore('files'));
       t.oncomplete = () => res(req?.result);
       t.onerror = () => rej(t.error);
+      t.onabort = () => rej(t.error || new Error('Storage aborted')); // a full disk only aborts
     });
   }
 
   return {
     get, set, del,
     putFile: (id, buf) => tx('readwrite', s => s.put(buf, id)).catch(() => null),
+    // for the book itself: the caller has to know if it wasn't kept
+    keepFile: (id, buf) => tx('readwrite', s => s.put(buf, id)).catch(e => { throw Object.assign(new Error('not saved'), { userMessage: e?.name === 'QuotaExceededError' ? 'Not enough space on this device' : 'Couldn’t save it on this device' }); }),
     getFile: id => tx('readonly', s => s.get(id)).catch(() => null),
     delFile: id => tx('readwrite', s => s.delete(id)).catch(() => null),
   };

@@ -10,6 +10,8 @@ const raf2 = () => new Promise(r => requestAnimationFrame(() => requestAnimation
 
 // Hand-drawn 24px line icons (stroke = currentColor)
 const ICON = {
+  note: '<path d="M5 4h14v10l-6 6H5z"/><path d="M13 20v-6h6"/>',
+  zoom: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3M8.5 11h5M11 8.5v5"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
   list: '<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r=".6"/><circle cx="4" cy="12" r=".6"/><circle cx="4" cy="18" r=".6"/>',
   type: '<path d="M4 19l5-14h1l5 14M6 14h7M15 19l3-8h.5l3 8M16 16.5h5"/>',
@@ -44,13 +46,15 @@ const ICON = {
 };
 const icon = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
 
-// Reading themes colour only the page area (#stage). The app chrome stays dark (docs/DESIGN.md).
+// Reading themes colour only the page area (#stage). The app colour around it is
+// Dark, Black or Ink on paper (docs/DESIGN.md).
 const THEMES = [
   { id: 'dusk', name: 'Dusk', bg: '#121117', page: '#1C1A21', ink: '#E3DCCF', soft: '#9E978B', accent: '#E0B07A', dark: true },
   { id: 'night', name: 'Night', bg: '#000000', page: '#000000', ink: '#D2CABC', soft: '#8A8377', accent: '#C9A57A', dark: true },
   { id: 'paper', name: 'Paper', bg: '#D9D3C7', page: '#F6F1E7', ink: '#2A2723', soft: '#6B6358', accent: '#9A5B16', dark: false },
   { id: 'sepia', name: 'Sepia', bg: '#D8CBB0', page: '#F1E6D0', ink: '#3A2E22', soft: '#5A4A35', accent: '#8E4F12', dark: false },
   { id: 'sage', name: 'Sage', bg: '#C9D3C2', page: '#E4EBDD', ink: '#2E3A30', soft: '#56645A', accent: '#3F6B45', dark: false },
+  { id: 'ink', name: 'Ink', bg: '#E6DDCA', page: '#F6F1E7', ink: '#232A4D', soft: '#5A5870', accent: '#9A5B16', dark: false },
   { id: 'rose', name: 'Rose', bg: '#DCC7CC', page: '#F7ECEE', ink: '#33212A', soft: '#6E5560', accent: '#A8385E', dark: false },
 ];
 const FONTS = [
@@ -111,27 +115,73 @@ function springAnim(el, frames, name = 'std', extra = {}) {
 function pageVars(t = Settings.theme()) {
   return { '--bg': t.bg, '--page': t.page, '--ink': t.ink, '--soft': t.soft, '--accent': t.accent };
 }
+const APP_COLOURS = { dark: '#0F0E13', black: '#000000', ink: '#F3ECDF' };
+
 function applyTheme(t = Settings.theme()) {
   const stage = document.getElementById('stage');
-  if (stage) { for (const [k, v] of Object.entries(pageVars(t))) stage.style.setProperty(k, v); stage.classList.toggle('dark', t.dark); }
+  if (stage) {
+    for (const [k, v] of Object.entries(pageVars(t))) stage.style.setProperty(k, v);
+    stage.classList.toggle('dark', t.dark); stage.classList.toggle('inked', t.id === 'ink');
+  }
   const root = document.documentElement;
-  root.dataset.chrome = Settings.v.chrome === 'black' ? 'black' : 'dark';
-  const meta = $('meta[name=theme-color]'); if (meta) meta.content = Settings.v.chrome === 'black' ? '#000000' : '#0F0E13';
+  const chrome = APP_COLOURS[Settings.v.chrome] ? Settings.v.chrome : 'dark';
+  const changed = root.dataset.chrome !== chrome;
+  root.dataset.chrome = chrome;
+  const meta = $('meta[name=theme-color]'); if (meta) meta.content = APP_COLOURS[chrome];
+  // the Windows title bar follows the app colour
+  try { window.__TAURI__?.window?.getCurrentWindow().setTheme(chrome === 'ink' ? 'light' : 'dark').catch(() => {}); } catch {}
+  syncBars();
+  if (changed) document.dispatchEvent(new CustomEvent('lit:chrome'));
 }
 
-// Theme change with a circular "ink spreading" reveal from the tap point.
-function switchTheme(id, x = innerWidth / 2, y = innerHeight / 2) {
-  Settings.v.theme = id; Settings.save();
-  const t = Settings.theme();
-  if (!document.startViewTransition || Settings.reduce()) { applyTheme(t); return Promise.resolve(); }
-  const vt = document.startViewTransition(() => applyTheme(t));
+// Android draws Lit behind the system bars: tell it when what is under them is
+// light, so the clock and battery stay readable (tools/android-tune.sh).
+function syncBars() {
+  if (!window.LitBars) return;
+  const reader = document.getElementById('reader');
+  const onPage = document.body.classList.contains('reading') && !reader?.classList.contains('chrome');
+  try { window.LitBars.light(onPage ? !Settings.theme().dark : Settings.v.chrome === 'ink'); } catch {}
+}
+if (window.LitBars) {
+  const watch = new MutationObserver(syncBars);
+  for (const el of [document.body, document.getElementById('reader')]) if (el) watch.observe(el, { attributes: true, attributeFilter: ['class'] });
+}
+
+// Run a change of colours as ink spreading from the tap point: a ragged blot for
+// paper, a clean circle for everything else.
+function reveal(change, x = innerWidth / 2, y = innerHeight / 2, ragged = false) {
+  if (!document.startViewTransition || Settings.reduce()) { change(); return Promise.resolve(); }
+  const vt = document.startViewTransition(change);
   vt.ready.then(() => {
     const r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-    document.documentElement.animate(
-      { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] },
-      { duration: 620, easing: 'cubic-bezier(.65,0,.25,1)', pseudoElement: '::view-transition-new(root)' });
+    const shape = k => ragged
+      ? 'polygon(' + Array.from({ length: 40 }, (_, i) => {
+          const a = i / 40 * 6.283, j = k * r * (1 + .11 * Math.sin(i * 2.4) + .07 * Math.sin(i * 5.3 + 1));
+          return `${(x + Math.cos(a) * j).toFixed(1)}px ${(y + Math.sin(a) * j).toFixed(1)}px`;
+        }).join(',') + ')'
+      : `circle(${k * r}px at ${x}px ${y}px)`;
+    document.documentElement.animate({ clipPath: [shape(0), shape(ragged ? 1.22 : 1)] },
+      { duration: ragged ? 900 : 620, easing: 'cubic-bezier(.65,0,.25,1)', pseudoElement: '::view-transition-new(root)' });
   }).catch(() => {});
   return vt.finished.catch(() => {});
+}
+
+// Change the app colour. Ink on paper brings its own page with it, and leaving it
+// gives back the reading theme that was on before.
+function setChrome(v, x, y) {
+  const s = Settings.v;
+  if (v === s.chrome) return Promise.resolve();
+  if (v === 'ink') { if (s.theme !== 'ink') s.beforeInk = s.theme; s.theme = 'ink'; Store.set('inkSeen', true); }
+  else if (s.chrome === 'ink' && s.theme === 'ink') s.theme = s.beforeInk || 'dusk';
+  s.chrome = v; Settings.save();
+  return reveal(() => applyTheme(), x, y, v === 'ink');
+}
+
+// Change the reading theme with the same reveal.
+function switchTheme(id, x, y) {
+  Settings.v.theme = id; Settings.save();
+  const t = Settings.theme();
+  return reveal(() => applyTheme(t), x, y, id === 'ink');
 }
 
 let toastTimer = 0;
@@ -164,17 +214,23 @@ async function dominantColor(blob) {
 }
 function hashHue(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 360; }
 function fmtMins(words) {
-  const m = Math.max(1, Math.round(words / 230));
+  const m = Math.max(1, Math.round(words / Store.get('wpm', 230))); // your own pace, once it's learned
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
 }
 
-// Short vibrations. Kinds: tick (selection), light, confirm, heavy, warn; a number is milliseconds.
+// Haptics. The Android app asks the system (LitHaptics, see tools/android-tune.sh), so
+// taps feel like the phone's own and follow its touch-feedback switch; elsewhere it's
+// a short vibration. Kinds: turn (a leaf lands), detent (the fold crosses the point of no
+// return), tick (selection), light, confirm, heavy, warn; a number is milliseconds.
 // "Subtle" skips ticks; "Off" skips everything.
-const HAPTIC = { tick: 4, light: 8, confirm: [10, 40, 14], heavy: 22, warn: [16, 60, 16] };
+const HAPTIC = { turn: 12, detent: 7, tick: 5, light: 10, confirm: [10, 40, 14], heavy: 22, warn: [16, 60, 16] };
 function haptic(kind = 'light') {
   const mode = Settings.v.haptics;
-  if (mode === 'off' || !navigator.vibrate) return;
+  if (mode === 'off') return;
+  if (typeof kind === 'number') kind = kind <= 16 ? 'light' : 'confirm';
   if (mode === 'subtle' && kind === 'tick') return;
-  const pat = typeof kind === 'number' ? kind : HAPTIC[kind] || 8;
-  try { navigator.vibrate(pat); } catch {}
+  try {
+    if (window.LitHaptics) return window.LitHaptics.play(kind, mode === 'full');
+    navigator.vibrate?.(HAPTIC[kind] || 10);
+  } catch {}
 }

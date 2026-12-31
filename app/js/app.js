@@ -30,7 +30,6 @@ const App = (() => {
     tab = next;
     $$('#nav button').forEach(b => { const on = b.dataset.tab === next; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
     movePill();
-    pulseTab(next);
     from.classList.remove('on'); to.classList.add('on');
     if (!Settings.reduce()) {
       from.animate([{ visibility: 'visible', opacity: 1, transform: 'none' }, { visibility: 'visible', opacity: 0, transform: `translateX(${-dir * 16}px)` }], { duration: 160, easing: EASE.exit });
@@ -91,14 +90,16 @@ const App = (() => {
   function openSettings() {
     const v = Settings.v, body = $('#appsheet-body');
     body.innerHTML = `
-      <div class="as-row"><label>App colour</label>${seg('asChrome', [['dark', 'Dark'], ['black', 'Black']], v.chrome)}<p class="hint">Black saves battery on OLED screens.</p></div>
+      <div class="as-row"><label>App colour</label>${seg('asChrome', [['dark', 'Dark'], ['black', 'Black'], ['ink', 'Ink on paper']], v.chrome)}<p class="hint">Ink on paper draws Lit like a notebook. Black saves battery on OLED screens.</p></div>
       <div class="as-row"><label>Motion</label>${seg('asMotion', [['full', 'Full'], ['calm', 'Reduced']], v.reduce ? 'calm' : 'full')}<p class="hint">Reduced swaps page curls and flights for quick fades.</p></div>
       <div class="as-row"><label>Vibration</label>${seg('asHap', [['off', 'Off'], ['subtle', 'Subtle'], ['full', 'Full']], v.haptics)}</div>
+      ${A11y.html()}
       ${Updates.html().replace('class="row upd"', 'class="as-row upd"')}
       <p class="as-about">Lit ${esc(Updates.VERSION)}. Free books come from Project Gutenberg. Books you add stay on this device. Fonts: Literata, Figtree, Fraunces, EB Garamond and Atkinson Hyperlegible (SIL Open Font License).</p>`;
     Updates.bind(body);
-    const bindSeg = (id, fn) => { const g = $('#' + id, body); g.onclick = e => { const b = e.target.closest('button'); if (!b) return; $$('button', g).forEach(x => x.classList.toggle('on', x === b)); moveInd(g); haptic('tick'); fn(b.dataset.v); }; };
-    bindSeg('asChrome', x => { Settings.v.chrome = x; Settings.save(); applyTheme(); });
+    A11y.bind(body);
+    const bindSeg = (id, fn) => { const g = $('#' + id, body); g.onclick = e => { const b = e.target.closest('button'); if (!b) return; $$('button', g).forEach(x => x.classList.toggle('on', x === b)); moveInd(g); haptic('tick'); fn(b.dataset.v, e); }; };
+    bindSeg('asChrome', (x, e) => setChrome(x, e.clientX, e.clientY));
     bindSeg('asMotion', x => { Settings.v.reduce = x === 'calm'; Settings.save(); document.documentElement.classList.toggle('calm', Settings.reduce()); });
     bindSeg('asHap', x => { Settings.v.haptics = x; Settings.save(); haptic('confirm'); });
     MSheet.show($('#appsheet'));
@@ -111,7 +112,7 @@ const App = (() => {
     if (Quiz.isOpen()) { if (!Quiz.back()) Quiz.close(); return true; }
     if (Catalog.close()) return true;
     if (Insights.isOpen()) { Insights.close(); return true; }
-    if (Reader.isOpen()) { if (Reader.overlayOpen()) Reader.closeOverlays(); else Reader.close(); return true; }
+    if (Reader.isOpen()) { Reader.back(); return true; }
     if (tab !== 'library') { go('library'); return true; }
     return false;
   }
@@ -128,7 +129,8 @@ const App = (() => {
   const bootAt = performance.now();
   function hideBoot() {
     const b = $('#boot'); if (!b) return;
-    const wait = Settings.reduce() ? 0 : Math.max(0, 900 - (performance.now() - bootAt));
+    const hold = Store.get('seen') ? 260 : 900; Store.set('seen', 1);
+    const wait = Settings.reduce() ? 0 : Math.max(0, hold - (performance.now() - bootAt));
     setTimeout(() => { b.classList.add('done'); setTimeout(() => b.remove(), 450); }, wait);
   }
 
@@ -163,6 +165,8 @@ const App = (() => {
     };
     bindBack();
     Updates.autoCheck();
+    A11y.init();
+    Importer.init();
     Library.init()
       .then(() => Bookmarks.init({ libLookup: Library.lookup }))
       .catch(err => { console.error(err); toast('The library could not load'); })

@@ -18,20 +18,29 @@ const Library = (() => {
     return Promise.all(list.map(b => Zip.build([['mimetype', 'application/epub+zip'], ...Object.entries(b.files)]).then(buf => ({ buf, path: b.slug }))));
   }
 
+  // covers are shown a few hundred pixels wide at most: keep them that size, so a big shelf stays light
+  async function thumb(blob) {
+    try {
+      const bm = await createImageBitmap(blob);
+      if (bm.width <= 520) { bm.close(); return blob; }
+      const c = document.createElement('canvas'); c.width = 440; c.height = Math.round(bm.height * 440 / bm.width);
+      c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height); bm.close();
+      return await new Promise(done => c.toBlob(b => done(b || blob), 'image/jpeg', .86));
+    } catch { return blob; }
+  }
+
   async function loadMeta(buf, source, name) {
     const b = await Formats.open(buf, name);
     let coverURL = null, color = null;
-    if (b.cover) { coverURL = URL.createObjectURL(b.cover); color = await dominantColor(b.cover); }
+    const cover = b.cover ? await thumb(b.cover) : null;
+    if (cover) { coverURL = URL.createObjectURL(cover); color = await dominantColor(cover); }
     const meta = { id: b.id, title: b.title || Formats.titleFromName(name || ''), author: b.author || '', source, name: name || '', format: b.format || 'epub', coverURL, color, chapters: b.spine.length };
-    const cover = b.cover;
     b.destroy && b.destroy();
     return { meta, cover };
   }
 
   async function init() {
     Object.assign(el, { lib: $('#library'), hero: $('#hero'), shelves: $('#shelves'), file: $('#file'), drop: $('#dropzone') });
-    // Android's file picker greys out types it doesn't know, so only filter on desktop
-    if (!/Android/i.test(navigator.userAgent)) el.file.accept = Formats.accept;
     let samples = [];
     try { samples = await sampleBuffers(); } catch (e) { console.error(e); }
     const res = await Promise.allSettled(samples.map(async ({ buf, path }) => { const { meta } = await loadMeta(buf, 'sample', path + '.epub'); buffers.set(meta.id, buf); return meta; }));
@@ -54,8 +63,8 @@ const Library = (() => {
     const hue = hashHue(b.title || '?');
     return `<div class="cover gen ${cls}" style="--h:${hue};--c:hsl(${hue} 45% 32%)"><div class="gen-in"><b>${esc(b.title)}</b><small>${esc(b.author)}</small></div><i class="spine"></i><i class="gloss"></i>${fmt}</div>`;
   }
-  const cardHTML = (b, i) => `<article class="card" data-id="${b.id}" style="--i:${i}" tabindex="0" aria-label="${esc(b.title)}">
-      <div class="tilt">${coverHTML(b)}<svg class="ring" viewBox="0 0 36 36" style="--p:${progress(b.id)}"><circle r="15" cx="18" cy="18"/><circle class="v" r="15" cx="18" cy="18"/></svg></div>
+  const cardHTML = (b, i) => `<article class="card${Favs.has(b.id) ? ' fav' : ''}" data-id="${b.id}" style="--i:${i}" tabindex="0" aria-label="${esc(b.title)}">
+      <div class="tilt">${coverHTML(b)}${Favs.button(b.id, b.title)}<svg class="ring" viewBox="0 0 36 36" style="--p:${progress(b.id)}"><circle r="15" cx="18" cy="18"/><circle class="v" r="15" cx="18" cy="18"/></svg></div>
       <h3>${esc(b.title)}</h3><p>${esc(b.author)}</p><span class="pct">${progress(b.id) ? Math.round(progress(b.id) * 100) + '%' : 'New'}</span></article>`;
   const addTile = () => `<button class="card add" data-add aria-label="Add your own books"><span>${icon('plus')}</span><b>Add your books</b><small>EPUB · PDF · MOBI · AZW3 · FB2 · CBZ · TXT</small></button>`;
 
@@ -72,16 +81,17 @@ const Library = (() => {
           <p class="by">${esc(hero.author)}</p>
           <div class="hbar"><i style="--p:${p}"></i></div>
           <p class="meta">${ps ? Math.round(p * 100) + '% read' : hero.chapters ? hero.chapters + (hero.chapters === 1 ? ' part' : ' chapters') : ''}</p>
-          <div class="hero-actions"><button class="btn primary" data-open="${hero.id}">${ps ? 'Resume' : 'Open book'}</button></div>
+          <div class="hero-actions"><button class="btn primary" data-open="${hero.id}">${ps ? 'Resume' : 'Open book'}</button>${Favs.button(hero.id, hero.title, 'btn heart-btn')}</div>
         </div>`;
     } else el.hero.innerHTML = '';
     const reading = books.filter(b => { const p = progress(b.id); return p > 0 && p < .98; });
     const done = books.filter(b => progress(b.id) >= .98);
     const shelf = (key, title, list, withAdd) => (list.length || withAdd) ? `<section class="shelf" data-shelf="${key}"><h3>${title} <small>${list.length}</small></h3><div class="rack">${withAdd ? addTile() : ''}${list.map(cardHTML).join('')}</div><div class="ledge"></div></section>` : '';
-    el.shelves.innerHTML = shelf('reading', 'Reading now', reading) + shelf('all', 'Your books', books, true) + shelf('done', 'Finished', done);
+    el.shelves.innerHTML = shelf('fav', 'Favourites', books.filter(b => Favs.has(b.id))) + shelf('reading', 'Reading now', reading) + shelf('all', 'Your books', books, true) + shelf('done', 'Finished', done);
     if (!Settings.reduce()) {
-      $$('.rack', el.shelves).forEach((r, ri) => [...r.children].forEach((c, i) => c.animate([{ opacity: 0, transform: 'translateY(26px) rotate(-2deg)' }, { opacity: 1, transform: 'none' }],
-        { duration: SPRING.fling.duration, delay: (first ? 160 : 0) + ri * 90 + Math.min(i, 8) * 45, easing: SPRING.fling.easing, fill: 'backwards' })));
+      let left = 24; // only about what fits on screen: a big library mustn't animate hundreds of cards
+      $$('.rack', el.shelves).forEach((r, ri) => [...r.children].slice(0, 9).forEach((c, i) => left-- > 0 && c.animate([{ opacity: 0, transform: 'translateY(26px) rotate(-2deg)' }, { opacity: 1, transform: 'none' }],
+        { duration: SPRING.fling.duration, delay: (first ? 160 : 0) + ri * 90 + i * 45, easing: SPRING.fling.easing, fill: 'backwards' })));
       if (first) springAnim(el.hero, [{ opacity: 0, transform: 'translateY(18px) scale(.98)' }, { opacity: 1, transform: 'none' }], 'slow');
     }
   }
@@ -106,77 +116,94 @@ const Library = (() => {
     bindTilt();
     el.lib.addEventListener('click', e => {
       if (e.target.closest('.menu')) return;
-      if (e.target.closest('[data-add]')) return el.file.click();
+      const heart = e.target.closest('[data-fav]'); if (heart) return favourite(heart.dataset.fav, heart);
+      if (e.target.closest('[data-add]')) return Importer.open();
       const o = e.target.closest('[data-open]'); if (o) return openBook(o.dataset.open);
       const h = e.target.closest('.hero-cover'); if (h) return openBook(h.dataset.id);
       const c = e.target.closest('.card[data-id]'); if (c) return openBook(c.dataset.id, c);
     });
-    el.lib.addEventListener('keydown', e => { const c = e.target.closest('.card[data-id]'); if (c && e.key === 'Enter') openBook(c.dataset.id, c); });
+    el.lib.addEventListener('keydown', e => { if (e.target.closest('[data-fav]')) return; const c = e.target.closest('.card[data-id]'); if (c && e.key === 'Enter') openBook(c.dataset.id, c); });
     // long-press (touch) or right-click (mouse) offers removal for books you added
     let lp = 0, sx = 0, sy = 0;
     el.lib.addEventListener('pointerdown', e => {
-      const c = e.target.closest('.card[data-id]'); if (!c) return;
+      const c = e.target.closest('.card[data-id]'); if (!c || e.target.closest('[data-fav]')) return;
       sx = e.clientX; sy = e.clientY; clearTimeout(lp);
-      lp = setTimeout(() => { const b = get(c.dataset.id); if (b && b.source === 'file' && !$('.menu', c)) { haptic('light'); askRemove(b, c); } }, 550);
+      lp = setTimeout(() => { const b = get(c.dataset.id); if (b && !$('.menu', c)) { haptic('light'); cardMenu(b, c); } }, 550);
     });
     el.lib.addEventListener('pointermove', e => { if (Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy) > 10) clearTimeout(lp); });
     for (const t of ['pointerup', 'pointercancel']) el.lib.addEventListener(t, () => clearTimeout(lp));
     el.lib.addEventListener('scroll', () => clearTimeout(lp), true);
-    el.lib.addEventListener('contextmenu', e => { const c = e.target.closest('.card[data-id]'); if (!c) return; e.preventDefault(); const b = get(c.dataset.id); if (b && b.source === 'file' && !$('.menu', c)) askRemove(b, c); });
-    $('#addBtn').onclick = () => el.file.click();
-    el.file.onchange = () => { const fs = [...el.file.files]; el.file.value = ''; importQueue(fs); };
+    el.lib.addEventListener('contextmenu', e => { const c = e.target.closest('.card[data-id]'); if (!c) return; e.preventDefault(); const b = get(c.dataset.id); if (b && !$('.menu', c)) cardMenu(b, c); });
+    $('#addBtn').onclick = () => Importer.open();
     let depth = 0;
     addEventListener('dragenter', e => { if (![...(e.dataTransfer?.types || [])].includes('Files')) return; depth++; el.drop.classList.add('on'); });
     addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; el.drop.classList.remove('on'); } });
     addEventListener('dragover', e => e.preventDefault());
-    addEventListener('drop', e => { e.preventDefault(); depth = 0; el.drop.classList.remove('on'); const fs = [...(e.dataTransfer?.files || [])]; if (fs.length) { App.go('library'); importQueue(fs); } });
+    addEventListener('drop', e => { e.preventDefault(); depth = 0; el.drop.classList.remove('on'); const fs = [...(e.dataTransfer?.files || [])]; if (fs.length) { App.go('library'); Importer.files(fs); } });
   }
 
-  function askRemove(b, card) {
+  // The heart: mark it, redraw the shelves, then let the new heart land.
+  function favourite(id, from) {
+    const r = from.getBoundingClientRect(), shelf = from.closest('.shelf')?.dataset.shelf;
+    const top = el.lib.scrollTop, before = $('.shelf[data-shelf="fav"]', el.shelves)?.offsetHeight || 0;
+    Favs.toggle(id, { x: r.left + r.width / 2, y: r.top + r.height / 2 });
+    render(false);
+    // the Favourites shelf sits above: hold the view still when it appears or goes
+    if (shelf && shelf !== 'fav') el.lib.scrollTop = top + ($('.shelf[data-shelf="fav"]', el.shelves)?.offsetHeight || 0) - before;
+    const again = $(`.shelf[data-shelf="${shelf}"] [data-fav="${id}"]`, el.shelves) || $(`[data-fav="${id}"]`, el.lib);
+    springAnim(again, [{ transform: 'scale(1.7)' }, { transform: 'none' }], 'pop');
+  }
+  document.addEventListener('lit:fav', () => { if (!$('#reader').hidden) render(false); });
+
+  function cardMenu(b, card) {
     const m = document.createElement('div');
     m.className = 'menu';
-    m.innerHTML = `<button class="danger">${icon('trash')} Remove from shelf</button>`;
+    m.innerHTML = `<button data-m="fav">${Favs.svg()} ${Favs.has(b.id) ? 'Remove from favourites' : 'Add to favourites'}</button>${b.source === 'file' ? `<button class="danger" data-m="del">${icon('trash')} Remove from shelf</button>` : ''}`;
     card.appendChild(m);
     springAnim(m, [{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'none' }], 'pop');
     const off = ev => { if (!m.contains(ev.target)) { m.remove(); removeEventListener('pointerdown', off, true); } };
     setTimeout(() => addEventListener('pointerdown', off, true), 0);
-    m.querySelector('button').onclick = async ev => {
+    m.querySelector('[data-m="fav"]').onclick = ev => { ev.stopPropagation(); removeEventListener('pointerdown', off, true); m.remove(); favourite(b.id, card.querySelector('[data-fav]')); };
+    const del = m.querySelector('[data-m="del"]');
+    if (del) del.onclick = async ev => {
       ev.stopPropagation(); removeEventListener('pointerdown', off, true);
       const cards = $$(`.card[data-id="${b.id}"]`, el.shelves);
       await Promise.all(cards.map(c => c.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(14px) scale(.6) rotate(-6deg)', opacity: 0 }], { duration: 240, easing: EASE.exit, fill: 'forwards' }).finished));
+      const at = books.indexOf(b);
       books = books.filter(x => x.id !== b.id); saveLib();
-      Store.delFile(b.id); Store.delFile(b.id + ':cover'); Store.del('pos.' + b.id); Store.del('hl.' + b.id);
-      buffers.delete(b.id);
       render(false);
       haptic('warn');
-      toast(`Removed “${b.title}”`);
+      // the file, the place and the notes go only once Undo has passed
+      const forget = setTimeout(() => {
+        if (get(b.id)) return;
+        Store.delFile(b.id); Store.delFile(b.id + ':cover'); Store.del('pos.' + b.id); Store.del('hl.' + b.id); Store.del('notes.' + b.id); Favs.set(b.id, false);
+        buffers.delete(b.id);
+      }, 7000);
+      toast(`Removed “${b.title}”`, 6000, { label: 'Undo', fn: () => { clearTimeout(forget); if (!get(b.id)) books.splice(at, 0, b); saveLib(); render(false); } });
     };
   }
 
   // ---------- adding books ----------
-  async function importQueue(files) {
-    for (const f of files) { await importFile(f); await sleep(140); }
-  }
-  async function importFile(f) {
-    if (!Formats.isSupportedName(f.name)) { toast(`“${f.name}” isn’t a format Lit reads yet. Try EPUB, PDF, MOBI, AZW3, FB2, CBZ or TXT.`, 4200); return null; }
-    try {
-      const buf = await f.arrayBuffer();
-      return await addBuffer(buf, { name: f.name });
-    } catch (err) { console.error(err); toast(err.userMessage || `“${f.name}” couldn’t be opened as a book`, 4200); return null; }
-  }
   // Used by imports and by Discover downloads. Returns the book's entry.
+  // opts.bulk: one of many, so don't hold its file in memory or redraw for it.
   async function addBuffer(buf, opts = {}) {
     const { meta, cover } = await loadMeta(buf, 'file', opts.name);
     if (opts.title && !meta.title) meta.title = opts.title;
     if (opts.sourceId) meta.sourceId = opts.sourceId;
     const exists = get(meta.id);
-    if (exists) { toast('That book is already on your shelf'); return exists; }
+    if (exists) {
+      // listed but its file never made it to disk: keep this copy
+      if (exists.source === 'file' && !buffers.has(meta.id) && !await Store.getFile(meta.id)) await Store.keepFile(meta.id, buf);
+      if (!opts.quiet) toast('That book is already on your shelf');
+      return exists;
+    }
     meta.added = Date.now();
-    buffers.set(meta.id, buf);
+    await Store.keepFile(meta.id, buf);
+    if (!opts.bulk) buffers.set(meta.id, buf);
     books.unshift(meta);
-    await Store.putFile(meta.id, buf);
     if (cover) await Store.putFile(meta.id + ':cover', cover);
     saveLib();
+    if (opts.bulk) return meta;
     render(false);
     landOnShelf(meta, opts.from);
     haptic('confirm');
@@ -212,6 +239,8 @@ const Library = (() => {
     try {
       const buf = buffers.get(id) || await Store.getFile(id);
       if (!buf) { toast('This book’s file is no longer stored on this device'); opening = false; return; }
+      // hold one book in memory, not every one opened this session (samples have no other copy)
+      for (const k of buffers.keys()) if (k !== id && get(k)?.source !== 'sample') buffers.delete(k);
       buffers.set(id, buf);
       const onLib = el.lib.classList.contains('on');
       const src = onLib ? ((fromCard && $('.cover', fromCard)) || $(`.hero-cover[data-id="${id}"] .cover`, el.hero) || $(`.card[data-id="${id}"] .cover`, el.shelves)) : null;
@@ -303,6 +332,8 @@ const Library = (() => {
     lookup: id => { const b = get(id); return b ? { title: b.title, author: b.author, coverURL: b.coverURL, color: b.color } : null; },
     hasSource: sid => books.some(b => b.sourceId === sid),
     openSource: sid => { const b = books.find(x => x.sourceId === sid); if (b) { App.go('library'); openBook(b.id); } },
-    importClick: () => el.file.click(),
+    importClick: () => Importer.open(),
+    count: () => books.length,
+    refresh: () => render(false),
   };
 })();

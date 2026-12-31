@@ -1,0 +1,214 @@
+/* Lit 0.3 — the floating reader menu, zoom, favourites, sticky notes and more
+   motion. Colours come from the shared tokens, so Dark, Black and Ink all work. */
+
+/* ---------------- the reader menu: floating pills ---------------- */
+.r-top,.r-bottom{background:none;border:0;pointer-events:none;visibility:hidden;transition:transform .42s var(--e-exit),opacity .25s,visibility 0s .42s}
+#reader.chrome .r-top,#reader.chrome .r-bottom{visibility:visible;transition:transform .55s var(--spring-std,var(--spring)),opacity .2s}
+.r-top{justify-content:center;padding:calc(8px + var(--sat)) max(10px,var(--sar)) 0 max(10px,var(--sal))}
+.r-head{pointer-events:auto;display:flex;align-items:center;gap:4px;padding:5px;max-width:min(560px,100%);border-radius:999px;background:var(--s2);border:1px solid var(--stroke);box-shadow:var(--e3)}
+.r-head .ib{border-radius:50%;flex:none}
+.r-head .r-title{padding:0 10px}
+.r-bottom{display:flex;flex-direction:column;align-items:center;gap:14px;padding:0 max(8px,var(--sar)) calc(12px + var(--sab)) max(8px,var(--sal))}
+.r-progress{pointer-events:auto;width:min(520px,100%);padding:11px 16px 5px;border-radius:26px;background:var(--s2);border:1px solid var(--stroke);box-shadow:var(--e3)}
+.r-progress .r-info{margin-bottom:4px}
+.r-progress .r-pages{margin:2px 0 4px}
+.r-dock{pointer-events:auto;position:relative;isolation:isolate;display:flex;align-items:center;gap:2px;padding:6px;border-radius:999px}
+.r-dock::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:999px;background:var(--s2);border:1px solid var(--stroke);box-shadow:var(--e3)}
+.r-dock button{display:grid;place-items:center;width:clamp(38px,11vw,46px);height:46px;border-radius:999px;color:var(--tx);transition:transform .3s var(--spring-pop,var(--spring)),background .2s}
+.r-dock button span{display:grid;place-items:center;transition:transform .35s var(--spring-pop,var(--spring))}
+.r-dock button:hover{background:var(--state-hover)}
+.r-dock button:hover span{transform:translateY(-3px) scale(1.12)}
+.r-dock button:active{transform:scale(.82)}
+.r-dock .r-mark{width:62px;height:62px;margin:-20px 6px 0;background:var(--amber);color:var(--amber-ink);box-shadow:0 0 0 5px var(--app-bg),0 12px 26px -8px var(--amber)}
+.r-dock .r-mark:hover{background:var(--amber)}
+.r-dock .r-mark .ic{width:28px;height:28px;transition:fill .25s}
+.r-dock .r-mark.on .ic{fill:currentColor}
+#reader .tts{bottom:calc(20px + var(--sab))}
+#reader.chrome .tts{bottom:calc(196px + var(--sab))}
+body.reading:has(#reader.chrome) .toast{bottom:calc(200px + var(--sab))}
+@media (orientation:landscape) and (max-height:520px){
+  .r-top{padding-top:calc(2px + var(--sat))}
+  .r-head{padding:2px}
+  .r-bottom{flex-direction:row;align-items:flex-end;justify-content:center;gap:10px;padding-bottom:calc(6px + var(--sab))}
+  .r-progress{flex:1;min-width:0;padding:6px 14px 4px}
+  .r-progress .r-info{margin-bottom:0}
+  .r-dock{padding:3px}
+  .r-dock button{width:38px;height:40px}
+  .r-dock .r-mark{width:50px;height:50px;margin:-10px 3px 0}
+  #reader.chrome .tts{bottom:calc(96px + var(--sab))}
+  body.reading:has(#reader.chrome) .toast{bottom:calc(100px + var(--sab))}
+}
+#r-fav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;transition:fill .25s}
+#r-fav.on{color:#E0465A}
+#r-fav.on svg{fill:currentColor}
+
+/* ---------------- zoom ---------------- */
+.zoombar{position:absolute;z-index:24;left:calc(10px + var(--sal));top:50%;display:flex;flex-direction:column;align-items:center;gap:6px;padding:7px 5px;border-radius:999px;background:var(--s2);border:1px solid var(--stroke);box-shadow:var(--e3);
+  transform:translate(-160%,-50%);opacity:0;visibility:hidden;transition:transform .4s var(--e-exit),opacity .2s,visibility 0s .4s}
+#reader.zoomed .zoombar,#reader.chrome .zoombar,#reader.pinching .zoombar{transform:translate(0,-50%);opacity:1;visibility:visible;transition:transform .55s var(--spring-pop,var(--spring)),opacity .2s}
+.zoombar .zb{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:500 22px/1 var(--ui);color:var(--tx);transition:transform .25s var(--spring),background .2s}
+.zoombar .zb:hover{background:var(--state-hover)}
+.zoombar .zb:active{transform:scale(.8)}
+.zpct{min-width:38px;padding:5px 0;font:700 11px/1 var(--ui);font-variant-numeric:tabular-nums;color:var(--tx-soft);border-radius:8px}
+.ztrack{position:relative;width:34px;height:min(180px,28vh);cursor:pointer;touch-action:none;--f:0}
+.ztrack::before,.zfill{position:absolute;left:15px;width:4px;border-radius:2px}
+.ztrack::before{content:"";top:0;bottom:0;background:var(--stroke-strong)}
+.zfill{bottom:0;height:calc(var(--f) * 100%);background:var(--amber)}
+.zknob{position:absolute;left:7px;bottom:calc(var(--f) * (100% - 20px));width:20px;height:20px;border-radius:50%;background:var(--s3);box-shadow:0 0 0 2.5px var(--amber),0 4px 10px rgba(0,0,0,.3);transition:transform .3s var(--spring-pop,var(--spring))}
+.zoombar.held .zknob{transform:scale(1.35)}
+#reader.zoomed .stage{cursor:grab}
+#reader.panning .stage{cursor:grabbing}
+#reader.zoomed .book{filter:none}
+#reader.zoomed .ribbon,#reader.zoomed .notes-layer{transition:opacity .2s}
+
+/* ---------------- favourites ---------------- */
+.tilt .heart{position:absolute;right:5px;top:5px;z-index:4;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:rgba(10,8,12,.5);color:#fff;opacity:0;scale:.5;transform:translateZ(24px);transition:opacity .2s,scale .35s var(--spring-pop,var(--spring)),background .2s,color .2s}
+.tilt .heart svg,.btn.heart-btn svg,.menu button[data-m=fav] svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.card:hover .heart,.card:focus-within .heart,.tilt .heart.on{opacity:1;scale:1}
+@media (hover:none){.tilt .heart{opacity:.85;scale:.9}}
+.tilt .heart.on{background:#fff;color:#E0465A;box-shadow:0 3px 10px rgba(0,0,0,.35)}
+.heart.on svg,.btn.heart-btn.on svg{fill:currentColor}
+.btn.heart-btn{width:44px;padding:0}
+.btn.heart-btn svg{width:20px;height:20px}
+.btn.heart-btn.on{color:#E0465A}
+.card.fav .cover,:root[data-chrome=ink] .card.fav .cover{box-shadow:0 0 0 2.5px #F2AE30,0 0 26px -4px rgba(242,174,48,.85),0 16px 28px -16px rgba(0,0,0,.7)}
+.card.fav .cover::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(115deg,transparent 40%,rgba(255,236,180,.55) 50%,transparent 60%) 180% 0/250% 100% no-repeat}
+.shelf[data-shelf=fav]>h3::before{content:"♥";color:#E0465A;font-size:.85em}
+.shelf[data-shelf=fav] .ledge{background:linear-gradient(#F2AE30,var(--s1));box-shadow:0 8px 26px -8px rgba(242,174,48,.75)}
+:root[data-chrome=ink] .card.fav h3{background:linear-gradient(transparent 58%,rgba(242,174,48,.42) 58%,rgba(242,174,48,.42) 92%,transparent 92%)}
+.fav-spark{position:fixed;z-index:96;width:16px;height:16px;pointer-events:none;fill:#E0465A}
+.fav-spark svg{display:block;width:100%;height:100%}
+.menu button[data-m=fav] svg{color:#E0465A}
+
+/* ---------------- sticky notes ---------------- */
+.notes-layer{position:absolute;inset:0;z-index:6;pointer-events:none}
+.book.turning .notes-layer{opacity:0;transition:opacity .12s}
+.sticky{position:absolute;width:clamp(76px,21%,116px);aspect-ratio:1;padding:13px 9px 8px;pointer-events:auto;touch-action:none;cursor:grab;text-align:left;color:#2A2416;font:500 11.5px/1.3 'Literata',Georgia,serif;
+  background:linear-gradient(172deg,color-mix(in srgb,var(--nc) 70%,#fff),var(--nc) 55%,color-mix(in srgb,var(--nc) 90%,#000));border-radius:2px 2px 18px 2px;box-shadow:0 1px 1px rgba(0,0,0,.2),0 12px 18px -10px rgba(0,0,0,.55);
+  rotate:var(--tilt);user-select:none;-webkit-user-select:none;transition:rotate .3s var(--spring-pop,var(--spring)),scale .3s var(--spring-pop,var(--spring)),box-shadow .25s}
+.sticky::before{content:"";position:absolute;left:50%;top:-6px;width:42%;height:13px;margin-left:-21%;background:rgba(255,255,255,.55);box-shadow:0 1px 2px rgba(0,0,0,.14);rotate:-2deg}
+.sticky span{display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.sticky:hover{rotate:0deg;scale:1.05}
+.sticky.held{cursor:grabbing;rotate:0deg;scale:1.12;box-shadow:0 2px 2px rgba(0,0,0,.2),0 26px 30px -14px rgba(0,0,0,.6)}
+.sticky.drop{animation:note-drop .65s cubic-bezier(.3,.7,.3,1) backwards}
+@keyframes note-drop{0%{opacity:0;translate:0 -70px;scale:1.6;rotate:-18deg}55%{opacity:1;translate:0 5px;scale:.94 .9}78%{translate:0 -3px;scale:1.02 1.04}100%{translate:0 0;scale:1}}
+.note-card{position:absolute;z-index:45;left:50%;top:max(12%,calc(64px + var(--sat)));translate:-50% 0;width:min(340px,90vw);max-height:76%;display:flex;flex-direction:column;gap:8px;padding:12px 16px 14px;border-radius:4px 4px 30px 4px;color:#2A2416;
+  background:linear-gradient(172deg,color-mix(in srgb,var(--nc,#FFE27A) 55%,#fff),var(--nc,#FFE27A));box-shadow:0 30px 60px -18px rgba(0,0,0,.65);
+  transform:translateY(40px) scale(.6) rotate(-9deg);opacity:0;visibility:hidden;transition:transform .35s var(--e-exit),opacity .2s,visibility 0s .35s}
+.note-card.on{transform:none;opacity:1;visibility:visible;transition:transform .55s var(--spring-pop,var(--spring)),opacity .15s}
+.note-top,.note-foot{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.note-where{font:700 11.5px/1.3 var(--ui);opacity:.65;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.note-card .ib{color:#2A2416}
+.note-quote{display:block;font:italic 12.5px/1.4 'Literata',Georgia,serif;opacity:.75;border-left:2px solid rgba(42,36,22,.4);padding-left:8px;quotes:none;max-height:54px;overflow:auto}
+.note-card textarea{width:100%;min-height:0;flex:1;resize:none;border:0;outline:0;padding:0;color:#2A2416;caret-color:#2A2416;font:16px/26px 'Literata',Georgia,serif;background:repeating-linear-gradient(transparent 0 25px,rgba(60,50,20,.2) 25px 26px) local}
+.note-card textarea::placeholder{color:rgba(42,36,22,.5)}
+.note-dots{display:flex;gap:9px}
+.note-dots button{width:28px;height:28px;border-radius:50%;background:var(--sw);box-shadow:inset 0 0 0 1.5px rgba(42,36,22,.3);transition:transform .3s var(--spring-pop,var(--spring))}
+.note-dots button.on{box-shadow:inset 0 0 0 1.5px rgba(42,36,22,.3),0 0 0 2.5px #2A2416;transform:scale(1.1)}
+.note-done{height:38px;padding:0 20px;border-radius:999px;background:#2A2416;color:#FFF8E6;font-weight:700;font-size:14px;transition:transform .25s var(--spring)}
+.note-done:active{transform:scale(.92)}
+.stuck-i{display:block;text-align:left;padding:10px 12px;margin:2px 0 6px;border-radius:2px 2px 14px 2px;background:var(--nc);color:#2A2416;box-shadow:0 6px 12px -8px rgba(0,0,0,.5);flex:none}
+.stuck-i small{font:700 11px/1.3 var(--ui);opacity:.65}
+.stuck-i p{margin:3px 0 0;font:14px/1.4 'Literata',Georgia,serif;overflow-wrap:anywhere}
+.drawer.on .stuck-i{animation:rise .5s var(--out) backwards}
+
+/* ---------------- more motion ---------------- */
+html:not(.calm) .screen.on .top .h1,html:not(.calm) .screen.on .greet{animation:head-in .6s var(--spring-std,var(--spring)) backwards}
+html:not(.calm) .screen.on .greet{animation-delay:.07s}
+html:not(.calm) .nav button.on .ic{animation:icon-pop .6s cubic-bezier(.3,.7,.3,1)}
+.top-actions .ic{transition:transform .5s var(--spring-pop,var(--spring))}
+html:not(.calm) #addBtn:hover .ic{transform:rotate(90deg)}
+html:not(.calm) [data-open-settings]:hover .ic{transform:rotate(70deg)}
+html:not(.calm) .hero-cover .cover{animation:floaty 6.5s ease-in-out 4}
+html:not(.calm) .card.fav .cover::after{animation:shine 5s ease-in-out 3;animation-delay:calc(var(--i,0) * .35s)}
+html:not(.calm) .hero .btn.primary{position:relative;overflow:hidden}
+html:not(.calm) .hero .btn.primary::after{content:"";position:absolute;top:0;bottom:0;left:0;transform:translateX(-160%);width:40%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.45),transparent);animation:sweep 4.5s 1.2s ease-in-out 3}
+@keyframes head-in{from{opacity:0;translate:0 16px}}
+@keyframes icon-pop{0%{scale:.6;rotate:-16deg}55%{scale:1.2;rotate:7deg}100%{scale:1;rotate:0deg}}
+@keyframes floaty{50%{translate:0 -6px;rotate:.6deg}}
+@keyframes shine{0%,62%{background-position:180% 0}86%,100%{background-position:-80% 0}}
+@keyframes sweep{0%,60%{transform:translateX(-160%)}85%,100%{transform:translateX(330%)}}
+@supports (animation-timeline:view()){
+  @media (prefers-reduced-motion:no-preference){
+    html:not(.calm) #shelves .shelf,html:not(.calm) #marks-list .mk-book{animation:scroll-in linear both;animation-timeline:view();animation-range:entry 0% entry 90px}
+  }
+}
+@keyframes scroll-in{from{opacity:.2;translate:0 34px}}
+@media (prefers-reduced-motion:reduce){.sticky.drop,.hero-cover .cover{animation:none}}
+
+@media (orientation:landscape) and (max-height:520px){.r-progress .r-pages{display:none}}
+
+/* the menu arrives: the pill stretches open and its buttons pop in one by one */
+@media (prefers-reduced-motion:no-preference){
+  html:not(.calm) #reader.chrome .r-head{animation:pill-grow .5s var(--spring-pop,var(--spring)) both}
+  html:not(.calm) #reader.chrome .r-dock::before{animation:pill-grow .55s var(--spring-pop,var(--spring)) both}
+  html:not(.calm) #reader.chrome .r-dock button{animation:dock-pop .6s var(--spring-pop,var(--spring)) both;animation-delay:calc(60ms + var(--d,0) * 35ms)}
+}
+@keyframes pill-grow{from{opacity:0;scale:.3 1}}
+@keyframes dock-pop{from{opacity:0;translate:0 16px;scale:.4}}
+
+/* ---------------- adding books ---------------- */
+.add-ways{display:flex;flex-wrap:wrap;gap:10px}
+.add-ways .btn{flex:1 1 150px}
+.add-note{margin:10px 0;font-size:13px;line-height:1.45;color:var(--tx-soft)}
+#add-drive{margin-top:6px}
+#add-drive .btn{width:100%}
+.add-msg{margin:8px 0 0;font-size:14px;font-weight:600;color:var(--tx)}
+.add-msg:empty{display:none}
+.imp-track{height:6px;border-radius:3px;background:var(--s3);overflow:hidden;margin-bottom:10px}
+.imp-track i{display:block;height:100%;background:var(--amber);transform-origin:0 50%;transform:scaleX(0);transition:transform .35s var(--out,ease-out)}
+.imp-list{list-style:none;margin:0 0 14px;padding:0;max-height:42vh;overflow-y:auto}
+.imp-list li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:8px 2px;border-bottom:1px solid var(--stroke);font-size:14px}
+.imp-name{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.imp-state{flex:none;max-width:52%;text-align:right;font-size:12.5px;color:var(--tx-soft)}
+.imp-list li.now .imp-state{color:var(--amber);font-weight:700;font-variant-numeric:tabular-nums}
+.imp-list li.ok .imp-state::before{content:"✓ "}
+.imp-list li.bad .imp-state{color:var(--danger)}
+
+/* ---------------- accessibility ---------------- */
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* the reading menu button: there for keyboard and screen readers, on screen when focused or asked for */
+.r-menu{position:absolute;z-index:6;right:calc(10px + var(--sar,0px));top:calc(10px + var(--sat));width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--s2);color:var(--tx);border:1px solid var(--stroke);opacity:0;pointer-events:none}
+.r-menu:focus-visible,html.a-menubtn .r-menu{opacity:1;pointer-events:auto}
+#reader.chrome .r-menu{visibility:hidden}
+.card:focus-visible{outline:3px solid var(--amber);outline-offset:4px;border-radius:8px}
+.hl-pop:not(.on){visibility:hidden}
+fieldset.a11y{border:0;padding:0;margin-inline:0;min-width:0}
+fieldset.a11y legend{font:600 13px var(--ui);color:var(--tx-soft);padding:0;margin-bottom:6px}
+.a11y .tg{white-space:normal;padding:4px 0}
+.a11y .tg i{font-style:normal}
+.a11y .tg small{display:block;font-size:12px;color:var(--tx-soft)}
+.a11y .tg input:checked+span{background:var(--amber)}
+
+html.a-bold #reader .chapter{font-weight:600}
+html.a-bold #reader .chapter :is(b,strong,h1,h2,h3){font-weight:800}
+html.a-easy #reader{--ff:'Atkinson Hyperlegible',sans-serif!important;--lh:1.9!important}
+html.a-easy #reader .chapter{letter-spacing:.05em;word-spacing:.12em;hyphens:manual;-webkit-hyphens:manual}
+html.a-easy #reader .chapter p{text-align:left!important}
+
+html.a-big .screens,html.a-big #nav{zoom:1.15}
+html.a-big .msheet{zoom:1.15;width:min(560px,calc(100vw / 1.15));max-height:76vh}
+
+html.a-contrast{--tx-soft:var(--tx);--tx-dim:var(--tx);--stroke:var(--tx);--stroke-strong:var(--tx)}
+html.a-contrast #stage{--soft:var(--ink)!important}
+html.a-contrast .head,html.a-contrast .head2,html.a-contrast .folio{opacity:1!important}
+html.a-contrast #reader.chrome :is(.head,.head2,.folio){opacity:0!important}
+html.a-contrast .tg span{box-shadow:inset 0 0 0 2px var(--tx)}
+html.a-contrast :is(.btn,.seg,.fld input,.fld textarea){border:2px solid var(--tx)}
+html.a-contrast :focus-visible{outline:3px solid var(--amber)!important;outline-offset:2px}
+@media (forced-colors:active){
+  .seg button.on,.tabs button.on,.sw.on,.nav button.on{outline:2px solid Highlight;outline-offset:-2px}
+  .tg span{border:1px solid CanvasText}
+  .tg input:checked+span{background:Highlight}
+  .r-menu,.btn{border:1px solid ButtonText}
+}
+html.calm *,html.calm *::before,html.calm *::after{transition-duration:.01ms!important}
+/* older Android web views don't know color-mix: keep the notes the right colour */
+@supports not (color:color-mix(in srgb,red 50%,white)){.sticky,.note-card{background:var(--nc,#FFE27A)}}
+
+.define .btn.note-go{float:none;margin-top:4px}
+.define p{line-height:1.55;overflow-wrap:anywhere}
+.chapter a[href]{color:var(--accent);cursor:pointer}
+.copy-notes{display:flex;margin:0 0 12px auto;min-height:38px;font-size:13px}
+.tts:not(.on) .eq i{animation:none} /* a hidden equaliser kept the reader drawing 120 frames a second */
+@media (max-height:520px){.zoombar{top:calc(50% - 22px)}.ztrack{height:22vh}}

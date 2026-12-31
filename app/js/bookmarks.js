@@ -10,6 +10,7 @@ const MSheet = (() => {
   function show(el) {
     if (open && open !== el) hide(open, true);
     open = el; back = document.activeElement;
+    el._out?.cancel(); el._out = null; // reopened while it was still sliding away
     el.hidden = false; scrim().classList.add('on');
     const side = matchMedia('(orientation:landscape) and (max-height:520px)').matches;
     springAnim(el, [{ transform: side ? 'translateX(100%)' : 'translateY(100%)' }, { transform: 'none' }], 'std');
@@ -25,7 +26,7 @@ const MSheet = (() => {
     else {
       const side = matchMedia('(orientation:landscape) and (max-height:520px)').matches;
       const a = el.animate([{ transform: el.style.transform || 'none' }, { transform: side ? 'translateX(100%)' : 'translateY(100%)' }], { duration: 220, easing: EASE.exit });
-      a.onfinish = done;
+      a.onfinish = done; el._out = a;
     }
     back && back.focus && back.focus({ preventScroll: true });
     return true;
@@ -123,13 +124,13 @@ const Bookmarks = (() => {
   let screenEl = null;
   function render(animate) {
     if (!screenEl) return;
-    const ids = index().filter(id => list(id).length);
+    const ids = index().filter(id => list(id).length && lib(id)); // not for books that were removed
     if (!ids.length) {
-      screenEl.innerHTML = `<div class="mk-empty">${ribHTML({ color: 'amber', icon: 'star' })}<b>No ribbons yet</b><p>While reading, tap the ribbon at the top to mark a page. Give it a name, a colour and a note, and it will wait for you here.</p></div>`;
+      screenEl.innerHTML = `<div class="mk-empty">${ribHTML({ color: 'amber', icon: 'star' })}<b>No ribbons yet</b><p>While reading, tap the big bookmark button in the reader menu to mark a page. Give it a name, a colour and a note, and it will wait for you here.</p></div>`;
       return;
     }
     screenEl.innerHTML = ids.map(id => {
-      const b = lib(id) || { title: 'A book', author: '' }, marks = list(id);
+      const b = lib(id), marks = list(id);
       const cov = b.coverURL ? `<div class="cover" style="--c:${b.color || '#333'}"><img src="${b.coverURL}" alt=""></div>` : `<div class="cover gen" style="--h:${hashHue(b.title)}"></div>`;
       return `<section class="mk-book" data-book="${esc(id)}"><div class="mk-head">${cov}<div><b>${esc(b.title)}</b><small>${marks.length} ${marks.length === 1 ? 'bookmark' : 'bookmarks'}</small></div></div>
         <div class="mk-list">${marks.map((m, i) => `<div class="mk" data-id="${m.id}" style="--k:${i}" tabindex="0">${ribHTML(m)}<div class="mk-txt"><b>${esc(m.name || m.chapter || 'Bookmark')}</b><small>${esc(m.chapter || '')} · ${Math.round((m.progress || 0) * 100)}% · ${when(m.at)}</small>${m.note ? `<p>${esc(m.note)}</p>` : ''}${m.excerpt ? `<q>${esc(m.excerpt)}</q>` : ''}</div><button class="ib sm ed" aria-label="Edit bookmark">${icon('edit')}</button></div>`).join('')}</div></section>`;

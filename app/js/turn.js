@@ -42,11 +42,11 @@ const Turn = (() => {
   // lively, paper-like settle.
   function spring({ from, to, v0, stiffness = 210, damping = 26, onFrame, onDone, precision = 0.4 }) {
     let x = from.slice(), v = (v0 || from.map(() => 0)).slice();
-    let last = performance.now(), raf = 0, stopped = false;
+    let last = performance.now(), raf = 0, stopped = false, rate = 1;
     const step = now => {
       if (stopped) return;
-      let dt = Math.min(0.064, (now - last) / 1000); last = now;
-      const sub = 4; dt /= sub;
+      let dt = Math.min(0.064, (now - last) / 1000) * rate; last = now;
+      const sub = Math.ceil(4 * rate); dt /= sub;
       for (let s = 0; s < sub; s++) {
         for (let i = 0; i < x.length; i++) {
           const a = -stiffness * (x[i] - to[i]) - damping * v[i];
@@ -59,20 +59,21 @@ const Turn = (() => {
       raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
-    return { stop() { stopped = true; cancelAnimationFrame(raf); } };
+    return { stop() { stopped = true; cancelAnimationFrame(raf); }, hurry() { rate = 2.5; } };
   }
   function tween({ from, to, duration, ease, path, onFrame, onDone }) {
-    const t0 = performance.now(); let raf = 0, stopped = false;
+    let last = performance.now(), done = 0, rate = 1, raf = 0, stopped = false;
     const step = now => {
       if (stopped) return;
-      const t = Math.min(1, (now - t0) / duration);
+      done += Math.max(0, now - last) * rate; last = now;
+      const t = Math.min(1, done / duration);
       const e = ease(t);
       const x = from.map((f, i) => f + (to[i] - f) * e);
       onFrame(path ? path(x, t) : x);
       if (t < 1) raf = requestAnimationFrame(step); else onDone && onDone();
     };
     raf = requestAnimationFrame(step);
-    return { stop() { stopped = true; cancelAnimationFrame(raf); } };
+    return { stop() { stopped = true; cancelAnimationFrame(raf); }, hurry() { rate = 2.5; } };
   }
   const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
   const easeOut = t => 1 - (1 - t) ** 3;
@@ -88,6 +89,12 @@ const Turn = (() => {
       this.stop();
       Object.assign(this, { T, U, F, dir, mode: mode || this.mode });
       this.cy = cornerY;
+      // A single page with room beside it (PC and tablet landscape): what turns past
+      // the spine would hang over bare desk and then blink out, so it fades away there.
+      this.beside = !this.sx && this.d.book.offsetLeft > 24;
+      // (the flap's box is twice the book's width, so its own left edge of page is at 50%)
+      const fade = this.beside ? `linear-gradient(90deg, transparent calc(50% - ${Math.min(90, this.d.book.offsetLeft)}px), #000 50%)` : '';
+      this.d.flapOuter.style.maskImage = this.d.flapOuter.style.webkitMaskImage = fade;
       this.d.book.classList.add('turning', 'turn-' + this.mode);
       for (const el of [T, U]) el.classList.add('show');
       this.shadeT = T.querySelector('.shade'); this.shadeU = U.querySelector('.shade');
@@ -112,10 +119,14 @@ const Turn = (() => {
     }
 
     // ----- rendering per mode -----
+    gone(q, from) { return this.beside ? Math.min(1, Math.max(0, (0.97 - q) / (0.97 - from))) : 1; }
+
     renderQ(q) { // slide and flip are driven by scalar progress
       const { T, U, W, shadeT, shadeU } = this; this.q = q;
+      if (this.mode === 'flip') T.style.opacity = this.gone(q, 0.4);
       if (this.mode === 'slide') {
         T.style.transform = `translate3d(${-q * W}px,0,0)`;
+        if (this.beside) T.style.clipPath = `inset(0 -40px 0 ${q * W}px)`; // slips into the binding
         U.style.transform = `translate3d(${(1 - q) * W * 0.28}px,0,0) scale(${0.94 + 0.06 * q})`;
         shadeU.style.opacity = (1 - q) * 0.35;
       } else { // flip: hinge on the left edge
@@ -138,6 +149,7 @@ const Turn = (() => {
       if (l > D) P = [S2[0] + v[0] * D / l, S2[1] + v[1] * D / l];
       this.P = P;
       this.q = Math.min(1, Math.max(0, (W - P[0]) / (2 * pw)));
+      d.flapOuter.style.opacity = this.gone(this.q, 0.8);
 
       const dx = C[0] - P[0], dy = C[1] - P[1], len = Math.hypot(dx, dy);
       if (len < 0.75) {
@@ -208,7 +220,7 @@ const Turn = (() => {
         const dist = to[0] - from[0];
         let v = Math.max(-5000, Math.min(5000, vx * 2));
         if (Math.sign(v) !== Math.sign(dist) || Math.abs(dist) < 24) v = 0;
-        this.anim = spring({ from, to, v0: [v, 0], stiffness: 190 * this.speed ** 2, damping: 25 * this.speed,
+        this.anim = spring({ from, to, v0: [v, 0], stiffness: 320 * this.speed ** 2, damping: 34 * this.speed, precision: 2,
           onFrame: P => this.renderP([Math.max(lo, Math.min(hi, P[0])), P[1]]), onDone: finish });
       } else {
         this.anim = spring({ from: [this.q], to: [target], v0: [-vx / this.W], precision: 0.002,
@@ -234,7 +246,9 @@ const Turn = (() => {
         this.anim = tween({ from: [fromQ], to: [toQ], duration: dur, ease: this.mode === 'flip' ? easeInOut : easeOut,
           onFrame: x => this.renderQ(x[0]), onDone: finish });
       }
+      return dur;
     }
+    hurry() { this.anim?.hurry?.(); }
 
     stop() {
       cancelAnimationFrame(this.raf); this.raf = 0; this.next = null;
@@ -247,10 +261,10 @@ const Turn = (() => {
       for (const el of [this.T, this.U, this.F]) {
         if (!el) continue;
         el.style.clipPath = ''; el.style.transform = ''; el.style.boxShadow = ''; el.style.zIndex = '';
-        el.style.transformOrigin = '';
+        el.style.transformOrigin = ''; el.style.opacity = '';
         const s = el.querySelector('.shade'); if (s) { s.style.opacity = 0; s.style.background = ''; }
       }
-      d.flapOuter.style.display = 'none';
+      d.flapOuter.style.display = 'none'; d.flapOuter.style.opacity = '';
       hideBand(d.castBand);
       d.book.classList.remove('turning', 'turn-curl', 'turn-slide', 'turn-flip');
       this.P = null;

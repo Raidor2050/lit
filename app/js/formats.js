@@ -526,6 +526,7 @@ const Formats = (() => {
         })),
         wordsPerUnit: 250, // a typical text page
         resource: path => path.startsWith('pdfpage:') ? renderPage(+path.slice(8), PAGE_MAX_H) : null,
+        hires: ci => renderPage(ci + 1, 3000, .9),
         onDestroy: () => { dead = true; pdf.destroy().catch(() => {}); },
       });
     } catch (e) { dead = true; pdf.destroy().catch(() => {}); throw e; }
