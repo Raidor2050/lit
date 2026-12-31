@@ -1,7 +1,8 @@
-// Lit: Discover. Browse free public-domain books from Project Gutenberg
-// (through Gutenberg's own OPDS feed) in horizontally scrolling collections,
-// search, pick a language, open a book's detail sheet and download its EPUB
-// with live progress. Remote text is always escaped or set as textContent.
+// Lit: Discover. Browse free books from Project Gutenberg (through its own
+// OPDS feed), Standard Ebooks, OpenStax, Wikisource and the Internet Archive in
+// horizontally scrolling collections, search, pick a language, open a book's
+// detail sheet and download it with live progress. Remote text is always
+// escaped or set as textContent.
 'use strict';
 
 // Networking: the Tauri HTTP plugin when present (no CORS in the native app),
@@ -11,12 +12,12 @@ const Net = (() => {
   const native = () => typeof tfetch() === 'function';
   function httpError(res) { const e = new Error('HTTP ' + res.status); e.status = res.status; return e; }
 
-  async function request(url, ms) {
+  async function request(url, ms, method = 'GET') {
     const ac = new AbortController();
     const t = setTimeout(() => ac.abort(), ms);
     try {
       const f = tfetch();
-      const res = f ? await f(url, { method: 'GET', signal: ac.signal }) : await fetch(url, { signal: ac.signal, credentials: 'omit' });
+      const res = f ? await f(url, { method, signal: ac.signal }) : await fetch(url, { method, signal: ac.signal, credentials: 'omit' });
       if (!res.ok) throw httpError(res);
       return { res, ac, t };
     } catch (e) { clearTimeout(t); throw e; }
@@ -25,6 +26,13 @@ const Net = (() => {
   async function fetchText(url) {
     const { res, t } = await request(url, 25000);
     try { return await res.text(); } finally { clearTimeout(t); }
+  }
+
+  // A file's size in bytes, or 0 when the server doesn't say.
+  async function size(url) {
+    const { res, t } = await request(url, 20000, 'HEAD');
+    clearTimeout(t);
+    return +(res.headers?.get?.('content-length') || 0);
   }
 
   // Streams the body so progress can be shown. onProgress(fraction or -1 when
@@ -54,7 +62,7 @@ const Net = (() => {
     return out.buffer;
   }
 
-  return { native, fetchText, fetchBytes };
+  return { native, fetchText, fetchBytes, size };
 })();
 
 const Catalog = (() => {
@@ -80,6 +88,10 @@ const Catalog = (() => {
     [68283, 'The Call of Cthulhu', 'H. P. Lovecraft'], [43, 'The Strange Case of Dr. Jekyll and Mr. Hyde', 'Robert Louis Stevenson'], [46, 'A Christmas Carol', 'Charles Dickens'],
     [844, 'The Importance of Being Earnest', 'Oscar Wilde'], [1250, 'Anthem', 'Ayn Rand'], [132, 'The Art of War', 'Sunzi'], [147, 'Common Sense', 'Thomas Paine'],
     [4507, 'As a Man Thinketh', 'James Allen']];
+  const MORE_ROWS = [
+    { key: 'se', title: 'New at Standard Ebooks', q: { source: 'se' }, sub: 'Carefully set classics with fine cover art' },
+    { key: 'ox', title: 'Free textbooks', q: { source: 'ox' }, sub: 'From OpenStax, as PDF' },
+  ];
   const TOPIC_NAME = { 'detective': 'Mystery', 'love stories': 'Romance', 'conduct of life': 'Self-improvement', humor: 'Humour' };
   const topicTitle = t => TOPIC_NAME[t] || t[0].toUpperCase() + t.slice(1);
   function rows() {
@@ -88,7 +100,9 @@ const Catalog = (() => {
     return [
       ...mine.map((t, i) => ({ key: 'fy' + i, title: `For you · ${topicTitle(t)}`, q: { topic: t }, mine: true })),
       { key: 'short', title: 'Under 100 pages', q: { short: true }, sub: 'Classics you can finish in an evening' },
-      ...ROWS,
+      ROWS[0],
+      ...(english() ? MORE_ROWS : []),
+      ...ROWS.slice(1),
     ];
   }
   const findRow = key => rows().find(x => x.key === key);
@@ -128,10 +142,11 @@ const Catalog = (() => {
   }
 
   // ---------- data ----------
+  const COVER_HOSTS = /(^|\.)(gutenberg\.org|standardebooks\.org|archive\.org)$|^assets\.openstax\.org$/;
   function safeURL(u) {
     try {
       const x = new URL(String(u));
-      if (!/^https?:$/.test(x.protocol) || !/(^|\.)gutenberg\.org$/.test(x.hostname)) return null;
+      if (!/^https?:$/.test(x.protocol) || !COVER_HOSTS.test(x.hostname)) return null;
       x.protocol = 'https:'; return x.href;
     } catch { return null; }
   }
@@ -164,9 +179,9 @@ const Catalog = (() => {
     };
     books.set(id, b); return b;
   }
-  function cached(url, read) {
+  function cached(url, read, parse = parseFeed) {
     if (!cache.has(url)) {
-      const p = queued(() => Net.fetchText(url)).then(xml => read(parseFeed(xml)));
+      const p = queued(() => Net.fetchText(url)).then(text => read(parse(text)));
       p.catch(() => cache.delete(url));
       cache.set(url, p);
     }
@@ -198,7 +213,94 @@ const Catalog = (() => {
     if (page > 1) u.searchParams.set('start_index', (page - 1) * PAGE + 1);
     return u.href;
   }
-  // ---------- Wikisource: a second free library, shown under search results ----------
+  // ---------- the other free libraries ----------
+  const SE = 'https://standardebooks.org', OX = 'https://openstax.org', IA = 'https://archive.org';
+  const english = () => !state.lang || state.lang === 'en';
+  // A book from outside Gutenberg. A stable negative id keeps it apart from
+  // Gutenberg's numbers across sessions.
+  function extra(key, o) {
+    const id = -(hashStr(key) + 1);
+    if (!books.has(id)) {
+      const author = o.author || 'Anonymous';
+      books.set(id, {
+        id, short: o.title.split(/[;:]\s|\s—\s/)[0], authors: [author], subjects: [], langs: ['en'],
+        downloads: 0, full: true, hue: hashHue(o.title), summary: '', ...o, author, cover: o.cover ? safeURL(o.cover) : null,
+      });
+    }
+    return books.get(id);
+  }
+
+  // Standard Ebooks asks people to confirm they are human before a download, so
+  // Lit lists its books and hands the download to the browser.
+  function seList(html, page) {
+    const d = new DOMParser().parseFromString(html, 'text/html');
+    const list = [...d.querySelectorAll('ol.ebooks-list > li[typeof="schema:Book"]')].map(li => {
+      const path = li.getAttribute('about') || '';
+      const title = clean(li.querySelector('[property="schema:name"]')?.textContent);
+      if (!/^\/ebooks\/[a-z0-9_\-/]+$/.test(path) || !title) return null;
+      return extra('se:' + path, {
+        title, author: [...li.querySelectorAll('.author [property="schema:name"]')].map(x => clean(x.textContent)).join(' & '),
+        // the thumbnail their feeds publish; the page's own images refuse other apps
+        cover: `${SE}${path}/downloads/cover-thumbnail.jpg`, web: SE + path, site: 'Standard Ebooks', external: true,
+        summary: 'A free, carefully proofread and typeset edition from Standard Ebooks. Their site asks you to confirm you’re a person, so the download happens in your browser. Add the file afterwards with “Add your own books”.',
+      });
+    }).filter(Boolean);
+    return { more: !!d.querySelector(`.pagination a[href*="page=${page + 1}"]`), books: list };
+  }
+  function standardEbooks(query, page = 1) {
+    const u = new URL(`${SE}/ebooks`);
+    if (query) u.searchParams.set('query', query);
+    u.searchParams.set('per-page', '24');
+    u.searchParams.set('page', page);
+    return cached(u.href, x => x, html => seList(html, page));
+  }
+
+  function openStax() {
+    const key = `${OX}/apps/cms/api/books?format=json`;
+    return cached(key, x => x, text => (JSON.parse(text).books || [])
+      .filter(x => x.book_state === 'live' && String(x.pdf_url).startsWith('https://assets.openstax.org/'))
+      .map(x => {
+        const b = extra('ox:' + x.id, {
+          title: clean(x.title), author: 'OpenStax', cover: x.cover_url, file: x.pdf_url, format: 'pdf', site: 'OpenStax', square: true,
+          web: String(x.webview_rex_link).startsWith(`${OX}/`) ? x.webview_rex_link : `${OX}/subjects`,
+          summary: 'A free, peer-reviewed textbook from OpenStax, shared under a Creative Commons licence. Textbooks are large files: a phone may struggle with the biggest ones.',
+        });
+        b.subjects = (x.subjects || []).map(clean);
+        return b;
+      }));
+  }
+
+  // Public-domain scans (printed before 1931, not lending copies).
+  async function archiveSearch(q) {
+    const words = clean(q.toLowerCase().replace(/[^\p{L}\p{N}' ]+/gu, ' '));
+    if (!words) return [];
+    const u = new URL(`${IA}/advancedsearch.php`);
+    u.searchParams.set('q', `(title:(${words}) OR creator:(${words})) AND mediatype:texts AND format:EPUB AND date:[1400-01-01 TO 1930-12-31] AND NOT access-restricted-item:true AND NOT collection:(inlibrary OR printdisabled)`);
+    for (const f of ['identifier', 'title', 'creator', 'date']) u.searchParams.append('fl[]', f);
+    u.searchParams.append('sort[]', 'downloads desc');
+    u.searchParams.set('rows', '24');
+    u.searchParams.set('output', 'json');
+    const data = JSON.parse(await queued(() => Net.fetchText(u.href)));
+    // Google's scans ("…goog") open on a page of notices, which makes a poor cover
+    return (data.response?.docs || []).filter(x => /^[\w.-]+$/.test(x.identifier) && !/goog$/.test(x.identifier)).slice(0, 12).map(x => {
+      const who = [].concat(x.creator || [])[0] || '';
+      return extra('ia:' + x.identifier, {
+        title: clean([].concat(x.title)[0] || 'Untitled'), author: person(who.replace(/,\s*[^,]*\d[^,]*$/, '')),
+        cover: `${IA}/services/img/${x.identifier}`, web: `${IA}/details/${x.identifier}`, site: 'the Internet Archive',
+        summary: `A scan of a ${String(x.date || '').slice(0, 4) || 'public-domain'} printing from the Internet Archive. A computer read the text, so expect some mistakes.`,
+        // the EPUB's file name is only in the item's file list
+        resolve: async () => {
+          const m = JSON.parse(await Net.fetchText(`${IA}/metadata/${x.identifier}`));
+          const f = (m.files || []).find(f => /\.epub$/i.test(f.name) && !f.private);
+          if (!f) throw Object.assign(new Error('No EPUB'), { name: 'FormatError' });
+          return { url: `${IA}/download/${x.identifier}/${f.name.split('/').map(encodeURIComponent).join('/')}`, size: +f.size || 0 };
+        },
+      });
+    });
+  }
+  const matches = (b, q) => { const t = `${b.title} ${b.subjects.join(' ')}`.toLowerCase(); return q.toLowerCase().split(/\s+/).every(w => t.includes(w)); };
+
+  // ---------- Wikisource ----------
   async function wikisource(q) {
     const lang = state.lang || 'en';
     const u = `https://${lang}.wikisource.org/w/api.php?action=query&list=search&srnamespace=0&srlimit=20&format=json&origin=*&srsearch=${encodeURIComponent('intitle:' + q)}`;
@@ -216,22 +318,42 @@ const Catalog = (() => {
     });
   }
   const hashStr = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) | 0; return Math.abs(h); };
-  async function alsoWikisource(q, token) {
+  // Search results from the other libraries, under Gutenberg's, each as it arrives.
+  const ELSEWHERE = [
+    ['Also on Standard Ebooks', q => standardEbooks(q).then(r => r.books.slice(0, 12)), english],
+    ['Textbooks from OpenStax', q => openStax().then(l => l.filter(b => matches(b, q)).slice(0, 12)), english],
+    ['Also on Wikisource', q => wikisource(q), () => true],
+    ['Scans at the Internet Archive', archiveSearch, english],
+  ];
+  function searchElsewhere(q, token) {
+    for (const [title, find, when] of ELSEWHERE) {
+      const list = $('.cat-list', root);
+      if (!list || !when()) continue;
+      const box = document.createElement('div');
+      box.className = 'cat-ws'; box.hidden = true;
+      list.append(box);
+      show(box, title, find, q, token);
+    }
+  }
+  async function show(box, title, find, q, token) {
     try {
-      const found = await wikisource(q);
-      const list = token === state.token && $('.cat-list', root);
-      if (!list || !found.length) return;
-      list.querySelector('.cat-ws')?.remove();
-      list.insertAdjacentHTML('beforeend', `<div class="cat-ws"><div class="cat-lh"><h3>Also on Wikisource</h3></div><div class="cat-grid">${found.map(cardHTML).join('')}</div></div>`);
-      stagger($$('.cat-ws .cat-card', list));
-    } catch (err) { console.warn('Wikisource', err); }
+      const found = await find(q);
+      if (token !== state.token || !box.isConnected) return;
+      if (!found.length) return box.remove();
+      box.innerHTML = `<div class="cat-lh"><h3>${esc(title)}</h3></div><div class="cat-grid">${found.map(cardHTML).join('')}</div>`;
+      box.hidden = false;
+      stagger($$('.cat-card', box));
+    } catch (err) { console.warn(title, err); box.remove(); }
   }
 
-  const MORE = [['Standard Ebooks', 'https://standardebooks.org/ebooks'], ['Internet Archive', 'https://archive.org/details/texts'], ['Open Library', 'https://openlibrary.org'], ['Wikisource', 'https://wikisource.org']];
-  const moreHTML = () => `<aside class="cat-more-libs"><h3>More free libraries</h3><p>Download an EPUB there, then add it with “Add your own books”.</p><div>${MORE.map(([n, u]) => `<a class="btn" href="${u}" target="_blank" rel="noopener noreferrer" data-ext>${esc(n)}</a>`).join('')}</div></aside>`;
+  const MORE = [['Standard Ebooks', 'https://standardebooks.org/ebooks'], ['Internet Archive', 'https://archive.org/details/texts'], ['Open Library', 'https://openlibrary.org'], ['Wikisource', 'https://wikisource.org'],
+    ['Wikibooks', 'https://en.wikibooks.org'], ['Open access books', 'https://www.doabooks.org'], ['Global Grey', 'https://www.globalgreyebooks.com']];
+  const moreHTML = () => `<aside class="cat-more-libs"><h3>More free libraries</h3><p>Download an EPUB or PDF there, then add it with “Add your own books”.</p><div>${MORE.map(([n, u]) => `<a class="btn" href="${u}" target="_blank" rel="noopener noreferrer" data-ext>${esc(n)}</a>`).join('')}</div></aside>`;
 
   function load(params, page = 1) {
     if (params.short) return Promise.resolve({ more: false, books: SHORT.map(([id, title, author]) => makeBook(id, title, [author], 'en')) });
+    if (params.source === 'se') return standardEbooks('', page);
+    if (params.source === 'ox') return openStax().then(list => ({ more: false, books: list }));
     const lang = state.lang;
     return cached(searchURL(params, page), d => ({
       more: [...d.getElementsByTagName('link')].some(l => l.getAttribute('rel') === 'next'),
@@ -255,7 +377,7 @@ const Catalog = (() => {
   // ---------- markup ----------
   function coverHTML(b) {
     return `<span class="cat-cover" style="--h:${b.hue}"><span class="cat-gen"><b>${esc(b.short)}</b><small>${esc(b.author)}</small></span>` +
-      (b.cover ? `<img src="${esc(b.cover)}" alt="" loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer">` : '') +
+      (b.cover ? `<img${b.square ? ' class="cat-sq"' : ''} src="${esc(b.cover)}" alt="" loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer">` : '') +
       `<i class="cat-spine"></i><i class="cat-check">${ic('check')}</i></span>`;
   }
   const cardHTML = (b, i) => `<button class="cat-card${onShelf(b.id) ? ' cat-has' : ''}" data-id="${b.id}" style="--i:${i}" aria-label="${esc(b.title)}, by ${esc(b.author)}">${coverHTML(b)}<span class="cat-t">${esc(b.short)}</span><span class="cat-a">${esc(b.author)}</span></button>`;
@@ -276,10 +398,10 @@ const Catalog = (() => {
         <header class="cat-head">
           <div class="cat-titles">
             <h2 class="cat-h">Discover</h2>
-            <p class="cat-src">Books from <a href="${SITE}" target="_blank" rel="noopener noreferrer" data-ext>Project Gutenberg</a> and Wikisource, free in the public domain</p>
+            <p class="cat-src">Free books from <a href="${SITE}" target="_blank" rel="noopener noreferrer" data-ext>Project Gutenberg</a>, Standard Ebooks, Wikisource, the Internet Archive and OpenStax</p>
           </div>
           <div class="cat-tools">
-            <label class="cat-search">${ic('search')}<input type="search" placeholder="Search books" aria-label="Search Project Gutenberg" enterkeyhint="search" autocomplete="off" spellcheck="false"><button class="cat-clear" type="button" aria-label="Clear search">${ic('close')}</button></label>
+            <label class="cat-search">${ic('search')}<input type="search" placeholder="Search books" aria-label="Search the free libraries" enterkeyhint="search" autocomplete="off" spellcheck="false"><button class="cat-clear" type="button" aria-label="Clear search">${ic('close')}</button></label>
             <label class="cat-lang">${ic('globe')}<select aria-label="Book language">${LANGS.map(([c, n]) => `<option value="${c}"${c === state.lang ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
           </div>
         </header>
@@ -315,7 +437,7 @@ const Catalog = (() => {
   function rowFailed(sec, err) {
     const kind = kindOf(err);
     if (kind === 'error') {
-      $('.cat-track', sec).innerHTML = `<div class="cat-err"><p>${err && err.name === 'AbortError' ? 'Project Gutenberg is taking too long to answer.' : 'This collection couldn’t load.'}</p><button class="btn" data-retry>Try again</button></div>`;
+      $('.cat-track', sec).innerHTML = `<div class="cat-err"><p>${err && err.name === 'AbortError' ? 'The library is taking too long to answer.' : 'This collection couldn’t load.'}</p><button class="btn" data-retry>Try again</button></div>`;
       return;
     }
     if (state.blocked) return ghostRow(sec);
@@ -349,7 +471,7 @@ const Catalog = (() => {
       $('.cat-lh h3', body).textContent = title;
       enter(body);
     }
-    if (!more && params.search && !state.blocked) alsoWikisource(params.search, token);
+    if (!more && params.search && !state.blocked) searchElsewhere(params.search, token);
     const L = state.list, grid = $('.cat-grid', body), foot = $('.cat-foot', body);
     if (state.blocked) { grid.innerHTML = skeletons(12, true); grid.classList.add('cat-off'); return; }
     if (more) foot.innerHTML = '<span class="cat-spin" aria-label="Loading"></span>';
@@ -431,7 +553,9 @@ const Catalog = (() => {
   }
   function openExternal(e, href) {
     const op = window.__TAURI__?.opener?.openUrl;
-    if (typeof op === 'function') { e.preventDefault(); op(href).catch(() => {}); }
+    if (typeof op !== 'function') return false;
+    e?.preventDefault(); op(href).catch(() => {});
+    return true;
   }
 
   // ---------- detail sheet ----------
@@ -475,7 +599,8 @@ const Catalog = (() => {
 
   function paintInfo(b) {
     $('.cat-s-by', S.el).textContent = b.authors.length ? b.authors.join(', ') : 'Anonymous';
-    $('.cat-s-meta', S.el).textContent = [b.langs.map(langName).join(', '), b.downloads ? `${b.downloads.toLocaleString()} downloads` : ''].filter(Boolean).join(' · ');
+    $('.cat-s-meta', S.el).textContent = [b.langs.map(langName).join(', '), b.downloads ? `${b.downloads.toLocaleString()} downloads` : '',
+      b.format === 'pdf' ? 'PDF' : '', b.size ? `${Math.max(1, Math.round(b.size / 1048576))} MB` : ''].filter(Boolean).join(' · ');
     const tags = $('.cat-tags', S.el); tags.textContent = '';
     for (const s of b.subjects.slice(0, 4)) { const t = document.createElement('span'); t.textContent = s; tags.append(t); }
     $('.cat-sum', S.el).textContent = b.summary.replace(/\s*\(This is an automatically generated summary\.\)\s*$/i, '');
@@ -487,12 +612,19 @@ const Catalog = (() => {
     S.id = id; S.from = card || null; S.back = document.activeElement;
     const coverBox = $('.cat-s-cover', S.el);
     coverBox.innerHTML = coverHTML(b);
+    coverBox.classList.toggle('cat-has', onShelf(id));
     $('#cat-s-title', S.el).textContent = b.title;
     paintInfo(b);
+    // file sizes of textbooks and scans are worth knowing before downloading
+    if (!b.size && (b.resolve || (b.format === 'pdf' && b.file))) {
+      (b.resolve ? b.resolve().then(f => f.size) : Net.size(b.file))
+        .then(n => { b.size = n; if (S.id === id && !S.el.hidden) paintInfo(b); }).catch(() => {});
+    }
     if (!b.full) detail(id).then(() => { if (S.id === id && !S.el.hidden) paintInfo(b); }).catch(() => {});
     const web = $('.cat-web', S.el);
     web.href = b.web || `${SITE}/ebooks/${b.id}`;
-    web.lastChild.textContent = b.web ? 'Read online at Wikisource' : 'Read online at Project Gutenberg';
+    web.lastChild.textContent = `Read online at ${b.site || (b.web ? 'Wikisource' : 'Project Gutenberg')}`;
+    web.hidden = !!b.external;
     paintBtn(false);
     S.el.classList.toggle('cat-calm', calm());
     S.el.hidden = false; S.el.scrollTop = 0; S.el.style.transform = '';
@@ -588,6 +720,7 @@ const Catalog = (() => {
       text = d.phase === 'save' ? '<span>Adding to your shelf…</span>' : !d.got ? '<span>Starting download…</span>'
         : d.p < 0 ? `<span>Downloading ${(d.got / 1048576).toFixed(1)} MB</span>` : `<span>Downloading ${Math.round(d.p * 100)}%</span>`;
     } else if (has) { st = 'done'; text = `${ic('check')}<span>${canOpen ? 'Open' : 'On your shelf'}</span>`; }
+    else if (books.get(S.id)?.external) text = `${ic('ext')}<span>Get it at Standard Ebooks</span>`;
     const changed = btn.dataset.state !== st;
     btn.dataset.state = st; btn.classList.toggle('cat-ind', st === 'busy' && p < 0);
     btn.setAttribute('aria-disabled', String(st === 'busy' || (st === 'done' && !canOpen)));
@@ -604,6 +737,7 @@ const Catalog = (() => {
       if (typeof api.onOpen === 'function') { await closeSheet(); api.onOpen(`gutenberg:${id}`); }
       return;
     }
+    if (b.external) { openExternal(null, b.web) || window.open(b.web, '_blank', 'noopener'); return; }
     haptic(8);
     const d = { p: 0, got: 0, phase: 'get' }; dls.set(id, d);
     let raf = 0;
@@ -613,15 +747,18 @@ const Catalog = (() => {
       const progress = (p, got) => { d.p = p; d.got = got; repaint(); };
       let buf;
       // not every book has the illustrated EPUB 3; fall back to the plainer files
-      if (b.file) buf = await Net.fetchBytes(b.file, progress);
+      if (b.resolve) buf = await Net.fetchBytes((await b.resolve()).url, progress);
+      else if (b.file) buf = await Net.fetchBytes(b.file, progress);
       else for (const kind of ['epub3.images', 'epub.images', 'epub.noimages']) {
         try { buf = await Net.fetchBytes(`${SITE}/ebooks/${id}.${kind}`, progress); break; }
         catch (e) { if (e.status !== 404 || kind === 'epub.noimages') throw e; }
       }
       const head = new Uint8Array(buf, 0, Math.min(4, buf.byteLength));
-      if (head[0] !== 0x50 || head[1] !== 0x4b) throw Object.assign(new Error('Not an EPUB'), { name: 'FormatError' });
+      const ext = b.format || 'epub';
+      const magic = ext === 'pdf' ? [0x25, 0x50] : [0x50, 0x4b];
+      if (head[0] !== magic[0] || head[1] !== magic[1]) throw Object.assign(new Error('Not a book file'), { name: 'FormatError' });
       d.p = 1; d.phase = 'save'; repaint();
-      await api.onDownloaded(buf, { title: b.title, author: b.author, coverURL: b.cover, sourceId: `gutenberg:${id}` });
+      await api.onDownloaded(buf, { title: b.title, author: b.author, coverURL: b.cover, sourceId: `gutenberg:${id}`, ext });
       dlSet.add(id); Store.set('cat.dl', [...dlSet]);
       dls.delete(id);
       if (S.id === id) paintBtn(true);
@@ -632,7 +769,7 @@ const Catalog = (() => {
       console.error(err);
       dls.delete(id); if (S.id === id) paintBtn(true);
       const kind = kindOf(err);
-      toast(err.name === 'FormatError' ? 'That download wasn’t a readable EPUB'
+      toast(err.name === 'FormatError' ? 'That download wasn’t a readable book'
         : kind === 'offline' ? 'You’re offline. Connect and try again'
         : kind === 'blocked' ? 'Downloads work in the Lit app for Android and Windows'
         : err.name === 'AbortError' ? 'The download stalled. Try again'

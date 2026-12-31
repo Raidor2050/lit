@@ -2,13 +2,19 @@
 // Public: Insights.mount(el), Insights.open(bookId, index?), Insights.close(),
 // hook Insights.onFindBook({title, author, gutenbergId}).
 // Uses $, $$, esc, haptic, toast, Settings, Store from util.js / store.js and
-// INSIGHTS from insights-data.js. Animates only transform and opacity.
+// INSIGHTS from insights-data.js and INSIGHT_COVERS from insights-more.js.
+// Cover art is loaded from Open Library; the generated cover stays underneath
+// for titles without art and when offline. Animates only transform and opacity.
 'use strict';
 
 const Insights = (() => {
   const BOOKS = typeof INSIGHTS !== 'undefined' ? INSIGHTS : [];
   const CATS = ['All', ...new Set(BOOKS.map(b => b.category)), 'Saved'];
-  const byId = id => BOOKS.find(b => b.id === id);
+  const INDEX = new Map(BOOKS.map(b => [b.id, b]));
+  const byId = id => INDEX.get(id);
+  const ART = typeof INSIGHT_COVERS !== 'undefined' ? INSIGHT_COVERS : {};
+  const fold = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const PAGE = 48; // tiles added to the grid at a time
   const reduce = () => {
     try { if (typeof Settings !== 'undefined' && Settings.reduce()) return true; } catch {}
     return matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -50,6 +56,16 @@ const Insights = (() => {
   }
   const yearTxt = y => (y < 0 ? `c. ${-y} BC` : y < 400 ? `c. AD ${y}` : String(y));
 
+  function artHTML(b, size = 'M') {
+    const c = ART[b.id];
+    return c ? `<img class="ins-cv-art" src="https://covers.openlibrary.org/b/id/${c}-${size}.jpg?default=false" alt="" loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer">` : '';
+  }
+  // Art fades in when it arrives; a missing one leaves the generated cover.
+  function watchArt(el) {
+    el.addEventListener('load', e => { if (e.target.classList.contains('ins-cv-art')) e.target.classList.add('ok'); }, true);
+    el.addEventListener('error', e => { if (e.target.classList.contains('ins-cv-art')) e.target.remove(); }, true);
+  }
+
   function coverHTML(b) {
     const ang = 140 + (typeof hashHue === 'function' ? hashHue(b.id) % 50 : 20);
     return `<div class="ins-cover" style="--c:${esc(b.color)};--c1:${mix(b.color, 255, .18)};--c2:${mix(b.color, 0, .55)};--ang:${ang}deg" aria-hidden="true">
@@ -58,18 +74,20 @@ const Insights = (() => {
       <b class="ins-cv-t">${esc(b.title)}</b>
       <span class="ins-cv-rule"></span>
       <span class="ins-cv-a">${esc(b.author)}</span>
+      ${artHTML(b)}
     </div>`;
   }
 
   // ---------- library view ----------
-  let root = null, cat = 'All';
+  let root = null, cat = 'All', query = '', more = null;
 
   function mount(el) {
     root = el;
     el.innerHTML = `<div class="ins${reduce() ? ' ins-rm' : ''}">
       <header class="ins-head">
         <h1 class="ins-h">Insights</h1>
-        <p class="ins-sub">Big ideas from great books, one card at a time.</p>
+        <p class="ins-sub">Big ideas from ${BOOKS.length} great books, one card at a time.</p>
+        <label class="ins-search">${ic('search')}<input type="search" placeholder="Search by title or author" aria-label="Search Insights by title or author" autocomplete="off" spellcheck="false" value="${esc(query)}"></label>
       </header>
       <div class="ins-chips" role="tablist" aria-label="Categories">
         <i class="ins-pill" aria-hidden="true"></i>
@@ -88,7 +106,17 @@ const Insights = (() => {
       const i = CATS.indexOf(cat) + (e.key === 'ArrowRight' ? 1 : -1);
       if (CATS[i]) { e.preventDefault(); setCat(CATS[i]); $(`button[data-cat="${CATS[i]}"]`, chips).focus(); }
     });
-    $('.ins-body', el).addEventListener('click', onBodyClick);
+    const body = $('.ins-body', el);
+    body.addEventListener('click', onBodyClick);
+    watchArt(body);
+    let typing = 0;
+    $('.ins-search input', el).addEventListener('input', e => {
+      clearTimeout(typing);
+      typing = setTimeout(() => {
+        query = e.target.value.trim();
+        if (query && cat === 'Saved') setCat('All'); else render(false);
+      }, 120);
+    });
     updateSavedCount();
     render(true);
     requestAnimationFrame(() => movePill(false));
@@ -139,37 +167,75 @@ const Insights = (() => {
     return flat[(day * 7919) % flat.length];
   }
 
+  function progress(b, pos) {
+    const n = b.cards.length, p = Math.min(pos[b.id] || 0, n);
+    return { info: p >= n ? 'Finished' : p > 0 ? `${p} of ${n} ideas` : `${n} ideas · ${b.minutes} min`, frac: (p / n).toFixed(3) };
+  }
+  function tileHTML(b, pos) {
+    const { info, frac } = progress(b, pos);
+    return `<button class="ins-tile ins-in" data-open="${esc(b.id)}" aria-label="${esc(`${b.title} by ${b.author}, ${info}`)}">
+        ${coverHTML(b)}
+        <span class="ins-tmeta"><b>${esc(b.title)}</b><span>${esc(b.author)}</span>
+        <span class="ins-tinfo">${esc(info)}</span>
+        <i class="ins-tbar" style="--p:${frac}"></i></span>
+      </button>`;
+  }
+  // Update one tile's reading progress without rebuilding the grid.
+  function refreshTile(id) {
+    const t = root && $(`.ins-tile[data-open="${id}"]`, root);
+    if (!t) return;
+    const b = byId(id), { info, frac } = progress(b, getPos());
+    $('.ins-tinfo', t).textContent = info;
+    $('.ins-tbar', t).style.setProperty('--p', frac);
+    t.setAttribute('aria-label', `${b.title} by ${b.author}, ${info}`);
+  }
+
   function render(animate) {
     const body = $('.ins-body', root);
     if (!body) return;
+    if (more) { more.disconnect(); more = null; }
     if (cat === 'Saved') return renderSaved(body, animate);
-    const list = cat === 'All' ? BOOKS : BOOKS.filter(b => b.category === cat);
+    const q = fold(query);
+    const list = BOOKS.filter(b => (cat === 'All' || b.category === cat) && (!q || fold(`${b.title} ${b.author}`).includes(q)));
     const pos = getPos();
     let h = '';
-    if (cat === 'All') {
+    if (cat === 'All' && !q) {
       const t = todayPick();
       if (t) {
         const [b, i] = t, c = b.cards[i];
-        h += `<button class="ins-today ins-in" data-open="${esc(b.id)}" data-i="${i}" style="--c:${esc(b.color)};--d:0ms">
+        h += `<button class="ins-today ins-in${ART[b.id] ? ' has-art' : ''}" data-open="${esc(b.id)}" data-i="${i}" style="--c:${esc(b.color)};--d:0ms">
           <span class="ins-over">Today's idea · ${esc(b.title)}</span>
           <b class="ins-today-t">${esc(c.title)}</b>
           <span class="ins-today-b">${esc(c.body)}</span>
           <span class="ins-go">Open the deck ${ic('arrow')}</span>
+          ${artHTML(b)}
         </button>`;
       }
     }
-    h += '<div class="ins-grid">' + list.map(b => {
-      const n = b.cards.length, p = Math.min(pos[b.id] || 0, n);
-      const info = p >= n ? 'Finished' : p > 0 ? `${p} of ${n} ideas` : `${n} ideas · ${b.minutes} min`;
-      return `<button class="ins-tile ins-in" data-open="${esc(b.id)}" aria-label="${esc(`${b.title} by ${b.author}, ${info}`)}">
-        ${coverHTML(b)}
-        <span class="ins-tmeta"><b>${esc(b.title)}</b><span>${esc(b.author)}</span>
-        <span class="ins-tinfo">${esc(info)}</span>
-        <i class="ins-tbar" style="--p:${(p / n).toFixed(3)}"></i></span>
-      </button>`;
-    }).join('') + '</div>';
+    h += '<div class="ins-grid">' + list.slice(0, PAGE).map(b => tileHTML(b, pos)).join('') + '</div>';
+    if (!list.length) h += `<div class="ins-empty"><b>No titles match</b><span>Try part of a title or an author's name.</span></div>`;
     body.innerHTML = h;
     stagger(body, animate);
+    pageIn(body, list);
+  }
+
+  // Add the next tiles as the end of the grid comes near.
+  function pageIn(body, list) {
+    if (list.length <= PAGE) return;
+    const grid = $('.ins-grid', body), end = document.createElement('div');
+    end.className = 'ins-end';
+    body.appendChild(end);
+    let shown = PAGE;
+    more = new IntersectionObserver(es => {
+      if (!es.some(e => e.isIntersecting)) return;
+      const pos = getPos();
+      grid.insertAdjacentHTML('beforeend', list.slice(shown, shown + PAGE).map(b => tileHTML(b, pos).replace('ins-tile ins-in', 'ins-tile ins-in ins-static')).join(''));
+      shown += PAGE;
+      more.unobserve(end);
+      if (shown >= list.length) end.remove();
+      else more.observe(end); // fires again if the end is still in view
+    }, { root: body.closest('.screen'), rootMargin: '900px 0px' });
+    more.observe(end);
   }
 
   function stagger(body, animate) {
@@ -261,6 +327,7 @@ const Insights = (() => {
       <div class="ins-dk">
         <header class="ins-dk-top">
           <button class="ins-ib" data-act="close" aria-label="Close">${ic('close')}</button>
+          ${ART[book.id] ? `<span class="ins-dk-art">${artHTML(book, 'S')}</span>` : ''}
           <div class="ins-dk-t"><b>${esc(book.title)}</b><span>${esc(book.author)} · ${esc(yearTxt(book.year))}</span></div>
           <span class="ins-count" aria-live="polite"></span>
         </header>
@@ -277,6 +344,7 @@ const Insights = (() => {
           <p class="ins-hint">Swipe to move · tap the card to flip</p>
         </div>
       </div>`;
+    watchArt(el);
     document.body.appendChild(el);
     D = { book, i, el, flipped: false, src: src || null, prevFocus: document.activeElement, busy: false };
     renderStack();
@@ -615,7 +683,7 @@ const Insights = (() => {
     const el = d.el;
     el.style.pointerEvents = 'none';
     // refresh the tile progress behind the deck
-    if (root && cat !== 'Saved') render(false);
+    if (cat !== 'Saved') refreshTile(d.book.id);
     const restore = () => {
       el.remove();
       const t = root && $(`.ins-tile[data-open="${d.book.id}"]`, root);

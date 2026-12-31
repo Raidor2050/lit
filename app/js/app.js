@@ -95,7 +95,7 @@ const App = (() => {
       <div class="as-row"><label>Vibration</label>${seg('asHap', [['off', 'Off'], ['subtle', 'Subtle'], ['full', 'Full']], v.haptics)}</div>
       ${A11y.html()}
       ${Updates.html().replace('class="row upd"', 'class="as-row upd"')}
-      <p class="as-about">Lit ${esc(Updates.VERSION)}. Free books come from Project Gutenberg. Books you add stay on this device. Fonts: Literata, Figtree, Fraunces, EB Garamond and Atkinson Hyperlegible (SIL Open Font License).</p>`;
+      <p class="as-about">Lit ${esc(Updates.VERSION)}. Free books come from Project Gutenberg, Standard Ebooks, Wikisource, the Internet Archive and OpenStax. Books you add stay on this device. Fonts: Literata, Figtree, Fraunces, EB Garamond and Atkinson Hyperlegible (SIL Open Font License).</p>`;
     Updates.bind(body);
     A11y.bind(body);
     const bindSeg = (id, fn) => { const g = $('#' + id, body); g.onclick = e => { const b = e.target.closest('button'); if (!b) return; $$('button', g).forEach(x => x.classList.toggle('on', x === b)); moveInd(g); haptic('tick'); fn(b.dataset.v, e); }; };
@@ -150,7 +150,7 @@ const App = (() => {
     document.fonts && document.fonts.ready.then(movePill);
 
     Catalog.onDownloaded = async (buf, info) => {
-      await Library.addBuffer(buf, { name: (info.title || 'book').replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 80) + '.epub', title: info.title, sourceId: info.sourceId, offerOpen: true });
+      await Library.addBuffer(buf, { name: (info.title || 'book').replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 80) + '.' + (info.ext || 'epub'), title: info.title, sourceId: info.sourceId, offerOpen: true });
     };
     Catalog.isOnShelf = id => Library.hasSource('gutenberg:' + id);
     Catalog.onOpen = sid => Library.openSource(sid);

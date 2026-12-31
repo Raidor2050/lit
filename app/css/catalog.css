@@ -64,6 +64,8 @@
 .cat-gen small{font-size:11px;opacity:.82;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .cat-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .5s ease}
 .cat-cover img.ok{opacity:1}
+/* square textbook art is shown whole, on a cloth of the book's own colour */
+.cat-cover img.cat-sq{object-fit:contain;background:hsl(var(--h) 26% 20%)}
 .cat-spine{position:absolute;inset:0 auto 0 0;width:9%;background:linear-gradient(90deg,rgba(0,0,0,.28),rgba(255,255,255,.16) 40%,rgba(0,0,0,.08) 70%,transparent)}
 .cat-check{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:#fff;box-shadow:0 4px 10px rgba(0,0,0,.35);opacity:0;transform:scale(0)}
 .cat-check .ic{width:15px;height:15px;stroke-width:2.6}
